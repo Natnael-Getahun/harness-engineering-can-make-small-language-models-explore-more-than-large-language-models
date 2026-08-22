@@ -106,6 +106,11 @@ figures display from pre-rendered PNGs; their analysis scripts are not in
 this repo. ExploreBench's outputs ship here, but the pipeline that mined
 Kaggle notebooks and papers to build them does not.
 
+## AI tool usage
+
+Most of the harness scaffolding was built with OpenCode and Pi, running
+Ollama Cloud models (DeepSeek V4 Flash, Kimi K2.6, GLM 5.2).
+
 ## Citation
 
 ```bibtex
