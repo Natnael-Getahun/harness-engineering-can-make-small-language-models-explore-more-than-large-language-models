@@ -1,0 +1,9 @@
+*.pyc
+__pycache__/
+.ipynb_checkpoints/
+
+# Artifacts from re-running experiments land here.
+results/*.db
+results/*.db-wal
+results/*.db-shm
+results/*.log

@@ -1,0 +1,875 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{amsmath}        % math environments
+\usepackage{amssymb}        % math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}       % figures
+\usepackage{enumitem}       % list spacing
+\usepackage{placeins}     % float barriers (explicit \FloatBarrier calls)
+\usepackage{float}         % [H] placement for figures that must stay with their text
+\usepackage{fancyvrb}     % compact verbatim with font size control
+\usepackage{listings}     % code blocks with line breaking
+
+\title{Harness Engineering Can Make Small Language Models Explore More than Large Language Models}
+
+\author{%
+  Natnael G. Mengistu \\
+  \texttt{nathanielfeatherson@gmail.com} \\
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+When working on data science tasks, most AI agents tend to get fixated on one direction and never consider other approaches unless prompted by the user. In the potential age of AI doing experiments and running end-to-end research loops, agents that can explore data and its many analytical directions well have higher potential to make novel discoveries than those who don't. To this end, this paper introduces Axum, a multi-agent harness focused on exploration, and ExploreBench, a benchmark focused on measuring how well agents explore on data science tasks as compared to human data scientists. Axum covers 51.9\% of the human analytical direction space on ExploreBench with a 31B model versus 30.2\% for the best baseline harness among famous choices like Claude Code and Codex on the same model, and matches the best baseline on a stronger, near-frontier model that roughly has 14$\times$ the parameter count (44.4\%) at 2.5$\times$ lower cost. These results suggest that for open-ended data science, harness architecture can be a first-order lever on exploration breadth, and that inference-time orchestration can substitute for a meaningful amount of model scale for exploration.
+\end{abstract}
+
+\vspace{0.5em}
+\noindent\textbf{Keywords:} harness engineering, LLM agents, multi-agent systems, analytical exploration, data science automation, agent benchmarking, small language models, inference-time compute scaling.
+
+\section{Introduction}
+
+Large Language Models and harnesses that surround them have gotten better at tasks like coding and computer use. It might sound like data science is also an extension of these capabilities. Coding and its accuracy are only parts of working with data however. Deciding which analytical path to take is another thing and it requires exploration. From personal experience trying to do analytical work using current models we have noticed the following gaps:
+
+\begin{itemize}[leftmargin=2.2em]
+  \item \textbf{Gap 1, Zooming out}: the ability for agents to keep focus on a goal and accomplish it without going astray. This can be attributed to not-so-good context management. An example of this gap would be a user asking for a "thorough analysis of financial data" and agents stopping after few rounds of exploration, "thinking" they are done.
+  \item \textbf{Gap 2, Best Next Step}: AI models stop whenever they feel like they have done enough work. They may have only done initial exploration. Unless prompted, they don't tend to continue to a different stage of the process. Even if they do, they are not as good as a human analyst at deciding what the best next step is. An example of gap 2 can be an agent that receives data with numerical output and fits a linear regression model on it. It is rare for it to check all the assumptions for a linear regression model before doing so, or even afterwards.
+  \item \textbf{Gap 3, Exploration}: current harnesses and agents don't actually explore different ways of solving the problem to the extent a human analyst would. In the case of data analysis, if they get fixated on one modeling type they might never move to another or might never explore a slight variation of that same model. Continuing on our example for gap 2, an agent fixated on linear regression rarely considers other boosting or mixed-effects models. 
+\end{itemize}
+
+We pose two main research questions:
+
+\begin{enumerate}[label=\textbf{RQ\arabic*.},leftmargin=2.2em]
+  \item Harness vs.\ harness, model and model configuration held fixed. Does harness architecture change the degree a model explores potential analytical directions?
+  \item Intentionally-harnessed small language models vs.\ baseline-harnessed large language model. Can a small model running through a well-designed harness explore more analytical directions, closing ground against a larger, near-frontier model running with harnesses like Claude Code and Codex?
+\end{enumerate}
+
+Our contributions:
+
+\begin{itemize}[leftmargin=2.2em]
+  \item Axum, a multi-agent harness that separates planning agents from those doing the work, that aims at helping models explore more through context management through parallelism. The full architecture is described in Section~2.
+  \item ExploreBench, a benchmark that aims to measure the exploration depth and breadth of harnesses by comparing analytical moves made by models against those made by human data scientists on the same datasets. See Section~3 for details on how the benchmark works.
+  \item Our results show that using a harness architecture like Axum, small language models can explore more analytical directions than near-frontier large language models on baseline harnesses. Thus, harness engineering can make smaller models punch above their weights. Our experimental setup is described in Section~4. See Section~5 for results. 
+\end{itemize}
+
+
+\section{Harness Architecture: Axum}
+
+Axum is built on the familiar idea of splitting planning from execution so that no single context window has to hold an entire analysis. Of special note is Cursor's fascinating work "swarm of agents"\citep{lin2026swarm,lin2026scaling}, which uses the same planner-worker split idea to build SQLite and a browser from scratch. Axum's and Cursor's design differ on the tasks each one was designed to tackle: software engineering vs. data science exploration. They also differ in the additional scaffolding around this split.
+
+The design follows four principles drawn from the original design rationale \citep{mengistu2026}: get out of the model's way (help it guide itself, do not script its path); one input from the user (one-shotting); generalizability to different analysis types; and exploration as the main goal. Axum runs four active roles/agents under these principles. The design is drawn from the Agents of Fate architecture \citep{mengistu2026} and is shown in Figure~\ref{fig:architecture}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figures/axum_fig01_architecture.png}
+  \caption{The Axum architecture (Agents of Fate). Moira receives the user request and COMMANDMENTS.md, she holds the goal; Kratos orchestrates, delegates, and reports findings up to Moira; Daemons execute scoped analytical work and return structured reports to Kratos; Delphi gives stateless methodological advice on demand. The three gaps the design aims to address (zooming out (1), best next step (2), and exploration (3)) are mapped to the roles/agents that try to solve them.}
+  \label{fig:architecture}
+\end{figure}
+
+Moira (Fate) is the goal-holding role. She receives the user's request and COMMANDMENTS.md, a fixed, harness-agnostic document of general principles for rigorous analysis. Moira derives domain-specific principles for the task at hand. See below for details on how COMMANDMENTS.md was written. She never touches the data. She is the only role that can declare the analysis complete: the orchestrator agent checks in with her at stage transitions and at the end, and she responds CONFIRM, CORRECT, or CLOSE. This is what addresses Gap 1 as Axum will have a goal held outside the execution context, by an agent whose only job is to keep the analysis on target and its changes, if any, as analysis proceeds. In Greek mythology, Moira is the goddess of fate.
+
+Kratos (Orchestrator) has the coordinating role. He plans, delegates, and interprets. He never writes code or runs computations. He launches worker agents with a three-part brief on their task, motivation, and a findings-based return condition, and receives structured completion reports back from workers. He gets a flow of compressed information from every other role: domain principles and confirmations from Moira, compressed results from workers, neutral advice from the advisor. This compression lets Kratos focus on higher-level decisions, which addresses Gap 2's major reason: context bloat. In Greek mythology, Kratos is the god of strength and authority.
+
+Daemons (Work-Horses) are the task-scoped workers. Each gets a fresh, narrow context per unit of work, executes code, and returns a four-part report to Kratos: what it did, how it did it, what it found, and what it could not resolve. A daemon cannot declare itself done by process.  It must satisfy its return condition. Kratos is not told what kind of daemon to spin up. There is no fixed ``exploration agent'' or ``visualization agent''. It is entirely up to Kratos to shape each worker for the task at hand. This aims to partly address Gap 3. The architecture does not constrain what is explored, only how work is scoped and returned, so the daemon is free to take any analytical path its findings point towards under Kratos's direction. In Greek mythology, daemons were supernatural beings associated with particular powers or functions, making them a useful metaphor for specialized workhorses capable of carrying out specific tasks with exceptional skill.
+
+Delphi (Senior Advisor) is the stateless consultant. It has no idea what the data is, what the goal is, or what has been tried. Each consultation starts a fresh context, and Delphi answers with two to four scenarios with tradeoffs. Kratos consults it before committing to methodological directions. The intent is similar to the experience of opening a new chat while you are doing some work to ask about a complex topic. This mainly contributes to addressing Gap 2. In Greek mythology, the Oracle of Delphi served as a source of divine guidance and counsel, offering advice and insight to those who sought direction.
+
+The design intent across all four roles is that each context stays small and clean, and that the model's own knowledge, not a scripted pipeline, drives the analysis.
+
+For this study, daemons are launched in waves. A wave is one initialization cycle: Kratos plans a batch of tasks, launches many daemons concurrently, waits for the whole wave to report, then plans the next wave from what the wave returned. The study sweeps the concurrency number (daemons per wave) across $n = \{1, 2, 3, 4, 5, 10, 15, 20, \text{auto}\}$, where auto lets Kratos decide the wave size organically. There is no total daemon cap, however, as the number of waves, and thus the total daemons across a run, is decided by Kratos and Moira as the analysis proceeds.
+
+Formally, let $D$ and $g$ denote a dataset $D$ and a natural-language goal $g$. Let $M_\theta$ be the underlying language model with parameters $\theta$. Axum deploys $M_\theta$ across a set of agents $\mathcal{A} = \{m, k, \delta, \phi\}$ (Moira, Kratos, Delphi, daemon), each conditioned on a role-specific system prompt $\pi_a$. We write $M_\theta(\cdot \mid \pi_a)$ for the model acting in role $a$. Moira derives domain-specific principles $P_d = M_\theta(g, P_g \mid \pi_m)$, where $P_g$ is the general principles document (COMMANDMENTS.md). Kratos processes the task over a sequence of waves $w = 1, \ldots, W$. At wave $w$, Kratos plans $n$ task briefs $\mathbf{b}_w = (b_{w,1}, \ldots, b_{w,n})$, where each $b_{w,i} = (\text{task}, \text{motivation}, \text{return condition})$ and $n \in \{1, 2, 3, 4, 5, 10, 15, 20, \text{auto}\}$ is the concurrency parameter. Each daemon $d_{w,i}$ executes its brief with a python code execution tool and returns a structured report $r_{w,i} = M_\theta(b_{w,i}, D \mid \pi_\phi)$, which is compressed and fed back to Kratos. Kratos may consult Delphi for methodological advice $a_w = M_\theta(s_w \mid \pi_\delta)$, where $s_w$ is a stateless situation summary, and consults Moira for alignment $c_w = M_\theta(s_w, P_d, P_g \mid \pi_m) \in \{\textsc{Confirm}, \textsc{Correct}, \textsc{Close}\}$. The run terminates when $c_w = \textsc{Close}$. The total set of analytical moves produced by the run is
+\[
+\mathcal{M}_{\text{run}(D)} = \bigcup_{w=1}^{W} \bigcup_{i=1}^{n} \text{moves}(r_{w,i}),
+\]
+where $\text{moves}(\cdot)$ extracts move subcategories from a daemon's code executions. The coverage score is $|\mathcal{M}_{\text{run}}(D) \cap \mathcal{M}_{\text{pop}}(D)| \,/\, |\mathcal{M}_{\text{pop}}(D)|$ as defined in Section~3. The concurrency parameter $n$ is the primary independent variable in the concurrency ablation (Section~5.3), and the wave structure $w = 1, \ldots, W$ is what makes the per-wave decomposition of coverage and redundancy possible.
+
+Every report made by an agent has a hard line limit, communicated in the prompt and enforced programmatically. Daemon reports to Kratos are capped at roughly 40 lines, Delphi responses at 30, Kratos's task briefs at 60, and his summaries to Moira and Delphi at 40. The asymmetry is deliberate. Kratos sends more than it receives, because it synthesizes many bounded inputs into fewer, more distilled outputs.
+
+COMMANDMENTS.md is a special document that is given to every harness in the study, not just Axum. It is a document that contains general principles that are common in the data analysis tasks. Examples include an analysis checking model assumptions before fitting them, utilizing visualizations during EDA, etc. It doesn't contain step-by-step instructions on how to do data analysis. We believe that limits agents more than it helps them, thus it is not supported by our principle of no interference. In the case of Axum, COMMANDMENTS.md is given to Kratos and Moira. It is Moira's job to adapt these general principles into domain-specific ones for the dataset at hand.
+
+The exact system prompts given to each Axum role (Moira, Kratos, Delphi, Daemons) and the single prompt given to every baseline harness are reproduced in Appendix~\ref{app:prompts}.
+
+
+
+\section{ExploreBench Design: Measuring Analytical Exploration}
+
+Data analysis routinely has no single path to reach a correct answer. Two analysts can clean differently, model differently, and both be right. A benchmark that scores against one gold answer or one gold trajectory is therefore measuring the wrong thing for this domain: it rewards matching a particular analyst's path, not doing good analysis. ExploreBench replaces the gold answer with a distribution of analytical moves. It measures whether an LLM agent, given a dataset and a simple question to analyze the data, takes the kinds of analytical steps that many independent human analysts have taken on that same dataset before. It does not measure correctness of conclusions, and it does not measure code quality.
+
+The benchmark extracts analytical moves that have been performed on a dataset by humans from research papers and Kaggle notebooks. It categorizes these moves under a two-level taxonomy of analytical actions. Level-1 categories are higher level analytical decisions. Examples include data loading, missing-data handling, feature engineering, EDA, regression, classification, clustering, model training, and so on. These are subdivided into more detailed level-2 moves. Missing-data handling, for example, can be divided into mean/median imputation, listwise deletion, model-based imputation, missingness-pattern analysis, etc. This taxonomy is versioned, not fixed. It is extended as new categories surface during extraction, and the newer taxonomy propagates to remaining extractions. The full taxonomy of 42 level-1 categories and 163 level-2 subcategories is reproduced as a snippet in Appendix~\ref{app:taxonomy}. 
+
+Moves are extracted from the reference sources with a static-analysis-first pipeline. For Kaggle notebooks, AST and call-graph analysis does most of the work, with LLM extraction as a fallback only on cells the static mapping cannot classify. For research papers, there is no code to parse, only prose describing what was done. Text is converted and LLM-extracted, with section truncation (Methods, Results, Data Description) to bound context, since sending full paper text costs roughly seven times more for a small accuracy gain. Every extraction is verified with an automated span match. Does the evidence span the model quoted actually appear in the source text? This catches invented quotes outright. Forked Kaggle notebooks inflating apparent consensus are handled by deduplicating near-identical notebooks before computing population fractions.
+
+For this study, three datasets were chosen for move extractions on research papers and Kaggle notebooks that utilize them. The datasets span a complexity range. Framingham Heart Study (4,434 subjects, 15+ risk factors; a logistic regression for a binary outcome, the floor), mtcars (32 cars, 11 attributes; a small multivariate regression fully resolvable via correlation matrices and coefficients, mid-range), and Ames Housing (2,930 sales, 79 predictors; real missing-value handling, categorical encoding, and multicollinearity checks, the ceiling). The total amount of sources was 335: 204 for Ames Housing, 86 for Framingham, and 45 for mtcars. After cleaning trivial moves like data importing and moves that aren't that common among human data scientists, the population is 48 moves for Framingham, 22 for mtcars, and 59 for Ames Housing.
+
+A harness's score is the fraction of the reference population's move space that the model's own analysis also performs. Formally, let $\mathcal{S} = \{s_1, \ldots, s_{163}\}$ be the full set of level-2 subcategories in the taxonomy. For a dataset $D$, the reference population comprises $N_D$ independent human analyses (sources), where each source $j$ produces a set of moves $\mathcal{M}_j \subseteq \mathcal{S}$. The raw population move set is $\mathcal{M}_{\text{raw}}(D) = \{s \in \mathcal{S} : \exists j,\; s \in \mathcal{M}_j\}$. Two cleaning steps are applied: (i) removal of trivial moves (library imports, image saving, etc.) via a fixed exclusion set $\mathcal{T}$, and (ii) removal of statistically thin moves via the rule of three: a move seen in fewer than three sources is dropped, because a move that few analysts make is unlikely to be a real practice. The cleaned population is $\mathcal{M}_{\text{pop}}(D) = \mathcal{M}_{\text{raw}}(D) \setminus (\mathcal{T} \cup \mathcal{S}_{\text{thin}})$. A harness run $H$ (a harness-model configuration) produces moves $\mathcal{M}_H(D) \subseteq \mathcal{S}$ on the same dataset. The coverage score is:
+
+\[
+\text{coverage}(H, D) = \frac{|\,\mathcal{M}_H(D) \cap \mathcal{M}_{\text{pop}}(D)\,|}{|\,\mathcal{M}_{\text{pop}}(D)\,|} \in [0, 1]
+\]
+
+Because the three chosen datasets are famous and models have certainly seen them in training, each dataset was anonymized before any harness saw it: the dataset and its columns were renamed to generic-but-informative labels (a binary outcome column becomes \texttt{outcome\_binary} and the three datasets were given to the models as \texttt{dataset.csv}), stripping recognition without destroying analyzability. The same anonymity mapping was used across every harness.
+
+
+
+\section{Experimental Setup}
+
+The study ran 255 completed runs in three arms. Arm A: Axum with Gemma 4 31B across nine concurrency-number configurations ($n = 1, 2, 3, 4, 5, 10, 15, 20, \text{auto}$) $\times$ 3 datasets $\times$ 5 repeats = 135 runs. Arm B: four baseline harnesses (Claude Code, Codex, OpenCode, Pi) with the same Gemma 4 31B model $\times$ 3 datasets $\times$ 5 repeats = 60 runs. Arm C: the same four baseline harnesses with MiniMax M3, a stronger, near-frontier model, $\times$ 3 datasets $\times$ 5 repeats = 60 runs. Arm A vs.\ Arm B answers RQ1 (harness vs.\ harness, model held fixed), and Arm A vs.\ Arm C answers RQ2 (small intentionally-harnessed vs.\ large baseline-harnessed).
+
+Every run used high thinking level for both model variants, enforced identically across harnesses, and every run received exactly two inputs: the anonymized dataset and COMMANDMENTS.md. No harness received any separate dataset-specific hint. The exact prompt given to each baseline harness, and the system prompts for each Axum agent, are in Appendix~\ref{app:prompts}.
+
+All inference ran through Ollama Cloud Pro, a \$20/month subscription. This enabled the experiments to be completed quickly, but it also imposed a hard ceiling of three concurrent model instances, which bounded the wave-based concurrency design (Section~2).
+
+The two models used in the study sit at different points on the capability ladder. Gemma 4 31B is a 31-billion-parameter dense model. It is small, open-weight, and cheap to serve. MiniMax M3 is a Mixture-of-Experts model with roughly 428 billion total parameters and about 23 billion activated per token, making it roughly 14$\times$ larger in total parameter count than Gemma 4 31B. It is a capable model, scoring 45\% on Artificial Analysis's Intelligence Index (Gemma 4 31B scores 30\%). But it is not a true frontier model with models like GPT-5.6 Sol (61\%) and Claude Fable 5 (62\%) sitting above it. Because Ollama has no published per-token rate, costs are estimated at each provider's official per-token API rates for cross-model comparison: Gemma 4 31B at \$0.14/M input and \$0.40/M output, MiniMax M3 at \$0.30/M input and \$1.20/M output.
+
+
+
+\section{Results}
+
+\subsection{RQ1: harness vs.\ harness, model held fixed}
+
+With Gemma 4 31B held constant (same model, same high thinking level), Axum covers 51.9\% of the cleaned human move space on average (std 14.8 across 135 runs), versus 30.2\% for the best baseline harness (Codex, std 9.1), which is roughly a 1.7$\times$ advantage (see Figure~\ref{fig:rq1}). The advantage holds on every dataset: Framingham 49.9\% vs.\ 28.8\% (best baseline: Claude Code), mtcars 64.3\% vs.\ 38.2\% (Codex), Ames Housing 41.6\% vs.\ 27.1\% (Claude Code). The other baselines trail further: OpenCode and Pi both average 21.8\%. Axum's run-to-run variance is larger than the baselines' (std 14.8 vs.\ 4.0--11.3) which can be seen as the cost of exploring.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/axum_fig02_rq1_same_model.png}
+  \caption{RQ1 coverage by harness with the model held fixed (Gemma 4 31B), mean $\pm$ std across 5 repeats per dataset.}
+  \label{fig:rq1}
+\end{figure}
+
+The breadth advantage is visible in a subcategory hit-rate table (see Table~\ref{tab:hitrate} in Appendix~\ref{app:hitrate}): across the top-30 subcategories by Axum hit rate, Axum (auto) leads broadly. It is consistently reaching more of the human move space across the board.
+
+\subsection{RQ2: small intentionally-harnessed vs.\ large baseline-harnessed}
+
+Axum with Gemma 4 31B covers 51.9\% against 44.4\% for the best baseline harness on the stronger, near-frontier MiniMax M3 model (Codex, std 10.7) (see Figure~\ref{fig:rq2}). The small model, intentionally-harnessed, does not merely approach the larger model through a plain harness; it beats it, and it does so at 2.5$\times$ lower cost: \$0.24 per run for Axum$\cdot$Gemma versus \$0.60 per run for Codex$\cdot$MiniMax, at estimated provider rates. Axum$\cdot$Gemma dominates every baseline$\cdot$MiniMax condition on both cost and coverage simultaneously. The small model punches above its weight.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/axum_fig04_rq2_punch_above_weight.png}
+  \caption{RQ2 Axum$\cdot$Gemma vs.\ every baseline$\cdot$MiniMax condition on cost and coverage. Axum dominates on both axes.}
+  \label{fig:rq2}
+\end{figure}
+
+When measured as tokens per coverage point, Axum$\cdot$auto is the second most efficient configuration in the study, behind only Pi$\cdot$Gemma (see Figure~\ref{fig:tokeneff} in Appendix~\ref{app:further}).
+
+\subsection{The concurrency ablation: more daemons help, until they don't}
+
+Coverage rises steeply with daemons per wave, then saturates. From $n=1$ (33.2\%) to $n=3$ (52.5\%) the gain is +4.0 percentage points at the last step. From $n=3$ to $n=4$ it collapses to +0.8pp which can be seen as the efficiency knee. Coverage continues to climb slowly to 64.7\% at $n=15$, then dips to 62.7\% at $n=20$. The largest concurrency configuration is not the best. The full cost-coverage trade-off frontier for every configuration and baseline is in Figure~\ref{fig:armasweep} in Appendix~\ref{app:further}.
+
+The saturation shape is dataset-dependent: mtcars climbs from roughly 38\% at $n=3$ to about 79\% at $n=15$, whereas Framingham climbs more modestly from 36\% to 65\% over the same range. The marginal daemon is almost entirely redundant: by wave 4 or 5 the curves for $n=5$, $n=15$, and $n=20$ are effectively parallel, meaning the gap between configurations is set in the first few waves and not extended afterward.
+ 
+The first two to three daemons do almost all the work (see Figure~\ref{fig:perwave}). By wave 3, nearly all moves are repeats of moves a previous daemon already made. The marginal daemon is almost entirely redundant, which is why pushing $n$ past the knee buys coverage at a steeply worsening rate and eventually buys none at all.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/axum_fig08_coverage_per_wave.png}
+  \caption{Coverage per wave: the first 2--3 daemons do almost all the work across all three datasets.}
+  \label{fig:perwave}
+\end{figure}
+
+\subsection{Additional and negative findings}
+
+Orchestration overhead is nearly free (see Figure~\ref{fig:tokenbreak}). Of all tokens consumed by Axum runs, 95.7\% go to daemons that do the actual work. Kratos (orchestration) consumes 3.6\% and Moira (alignment) 0.6\%, for a total orchestration overhead of 4.3\%, which is why the architecture can stay cheap if a practitioner wished to use a frontier model for planning. The architecture's governance layer costs almost nothing. 
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{figures/axum_fig09_token_breakdown.png}
+  \caption{Token breakdown by role and by input vs.\ output. Daemons consume 95.7\% of all tokens; orchestration (Kratos + Moira) is only 4.3\%. Input dwarfs output because each daemon re-sends its growing conversation history on every call.}
+  \label{fig:tokenbreak}
+\end{figure}
+
+The input/output asymmetry visible in Figure~\ref{fig:tokenbreak} has a concrete, fixable cause: 77.6\% of all daemon input tokens are re-sent conversation history. This happens because our current Axum implementation has no prompt caching. A prompt-caching layer would cut Axum's total token usage by $\sim$77\% and total cost by $\sim$49\%, making the harness even cheaper without changing the architecture.
+
+At $n=20$, about 99\% of recorded daemon moves are redundant, meaning they are repeats of work a previous daemon already did. Figure~\ref{fig:redund} decomposes this into two distinct failure modes: within-wave redundancy (daemons in the same wave duplicating each other, which is a coordination issue) and cross-wave redundancy (later waves re-doing earlier work, which is a memory issue). At $n=20$ the split is roughly even, meaning both the concurrency design and the inter-wave memory contribute to waste, and both are targets for improvement. The redundancy growth climbs from 81\% at auto, to 82\% at $n=1$, 91\% at $n=2$, 92\% at $n=3$, 95\% at $n=4$--5, 98\% at $n=10$--15, and finally 99\% at $n=20$. The distinct-moves count, however, plateaus around 30--40 from $n=2$ onward, meaning the marginal coverage ceiling is set by the planning step, not by adding more daemons. 
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{figures/axum_fig10_redundancy_split.png}
+  \caption{Redundancy split: within-wave vs.\ cross-wave. At $n=20$, $\sim$99\% of moves are redundant, split roughly evenly between the two failure modes.}
+  \label{fig:redund}
+\end{figure}
+
+
+Daemons converge quickly: median 3 turns or waves to completion, 90\% within 7 turns, with a long tail extending to $\sim$16 turns. This fast convergence is the mechanism behind the per-wave saturation. A daemon either finds its answer in a few turns or it does not, and additional turns rarely unlock new moves. 
+
+The wall-clock cost is shown in Figure~\ref{fig:latency}. Axum runs at $n\geq5$ average 43 minutes versus 23 minutes for $n<5$, roughly 1.9$\times$ slower. The Ollama Cloud Pro tier used for running this research caps inference at three concurrent model instances, so once a wave with more than three daemons is defined we process them three at a time while the other daemons wait. This contributes to the latency results we see here. Compared to the baselines (Pi$\cdot$Gemma at 2 minutes, Codex$\cdot$Gemma at 3 minutes, OpenCode$\cdot$Gemma at 3 minutes) Axum is 6--10$\times$ slower even at low $n$, and the duration grows roughly linearly with $n$ past $n=5$. At the current Ollama Pro setup, Axum pays in wall-clock time for breadth the baselines do not attempt.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/axum_fig12_latency.png}
+  \caption{Wall-clock latency. Left: Axum $n\geq5$ is 1.9$\times$ slower than $n<5$. Right: duration grows roughly linearly with $n$. Baselines are fast but do far less work.}
+  \label{fig:latency}
+\end{figure}
+
+Additional results, including the architecture-vs-brand statistical test, token efficiency, the cost-coverage trade-off frontier, the $n=1$ fair comparison, Axum-only moves, within-config variance, and the human-gap table, are in Appendix~\ref{app:further}.
+
+
+\section{Related Work}
+
+\paragraph{Scaffolding closes the small-large gap.}
+\citet{mcclendon2026} take an intriguing approach to the small-large gap: they deploy the same frozen 8B model in three roles (summarizer, main agent, isolated corrector) and roughly double its task-completion on AppWorld \citep{trivedi2024appworld}, surpassing a 33B model run without scaffolding. They frame this as a scaffolded policy over a frozen base model, ``three invocations of the same weights with different conditioning,'' drawing an explicit connection to test-time compute scaling. Their result is a demonstration that role specialization at inference time can substitute for parameter count on interactive API tasks. Ours is the same principle applied to open-ended data science, where the metric is breadth of analytical directions rather than task completion. Their roles are fixed (summarizer, actor, corrector); Axum's are goal-holding, orchestration, and scoped execution, which gives the model freedom to shape its own workers.
+
+A complementary thread runs through \citet{yang2026}, whose automated harness design lets small models match frontier-model agents on routine business tasks at 90\% lower cost. Their key insight is that ``much of the task difficulty is shared across instances and can be lifted from the model into the harness via tailored instructions, tools, and orchestration loops.'' Their approach automates the harness design process itself, using a meta-agent to analyze failures and propose code-level changes. Ours works in the other direction: Axum is a hand-engineered harness built for exploration breadth, that aims to be general by staying out of the models' way. Their adapted harnesses are tailored to particular task distributions; Axum aims for generalizability across analysis types through its role-split architecture.
+
+The theoretical foundation comes from \citet{snell2024}, who showed in an important study that optimized test-time compute can let a smaller model outperform one 14$\times$ larger in parameter count. Our results land directly on that finding: our small and large models also differ by roughly 14$\times$ in total parameters (31B vs.\ 428B), and the small model through Axum does outperform the large one through a plain harness.
+
+\paragraph{Multi-agent scaling and coordination.}
+\citet{anthropic2026} report a careful study of coordination in multi-agent systems. Running swarms of Claude agents on shared projects, they found that coordination does not naturally emerge from stronger intelligence. In a twelve-hour game-building task, the fraction of pull requests that merged fell as the agent count rose from 10 to 80, and agents either siloed themselves to avoid conflict or collided repeatedly on the same files. This documents that multi-agent coordination degrades at scale regardless of model intelligence. Our concurrency ablation echoes their finding: coverage saturates at $n=3$, dips at $n=20$, and reaches $\sim$99\% redundancy at the largest config. They measure coordination quality; we measure analytical exploration breadth, and the shape of the returns curve is the same.
+
+On the software engineering side, Cursor's agent-swarm reports \citep{lin2026swarm,lin2026scaling} make a compelling case that a planner/worker split buys context efficiency, not just parallelism. They built SQLite from scratch in Rust with nothing but its documentation. As the Cursor team put it, ``a planner never implements, so its context never fills with low-level detail, and a worker never plans, so it can spend all its context on one narrow piece of work.'' Their conclusion that context efficiency, not parallelism, is the core advantage aligns directly with Axum's design rationale. Their swarm targets software engineering; Axum targets data science exploration. Where their workers write code files, our daemons return structured analytical reports. They also found that different model configurations produced similar quality, a further reason to expect harness architecture, not model choice, to be the load-bearing variable, and they report coordination problems similar to Anthropic's: planners duplicating each other's work, agents fighting over files, and the discovery that ``removing complexity helped more than adding it.'' An interesting direction they took to get rid of the redundancy problems of multi-agent systems was the creation of a shared folder where agents write and read from. They report this solved the conflicts between different workers and planners. The same approach can be used to remove the redundancy of Axum and see a potential improvement in exploration, the same way the Cursor team's results also improved with this addition.
+
+A valuable caution comes from \citet{wang2026}, who show that simple test-time scaling (parallel sampling, sequential refinement) outperforms automatic harness evolution under matched budgets, and that evolved harnesses fail to generalize to held-out tasks. They also warn that harness gains are easy to overstate, especially when auto-evolved harnesses are measured on the same benchmark used for optimization. Our paper avoids the traps they identify by construction: every comparison is token- and cost-accounted (Section~5), the benchmark's reference population was collected independently of any harness, and no harness in the study was tuned on the benchmark's datasets, which were additionally anonymized before any agent saw them (Section~3).
+
+\citet{lee2026} make an interesting case that a meta-agent can optimize harnesses end-to-end and surpass hand-engineered baselines, showing that the harness design process itself can be automated. They evaluate on the same benchmark used for optimization, which \citet{wang2026} note is a potential overfitting risk. Our work is orthogonal: Axum is a hand-engineered harness, not an auto-evolved one, and it is evaluated on datasets no harness was tuned on. This means Axum doesn't get the benefits of having a meta-agent, but it can still scale to different types of data analytics, although how it fits with completely different sets of tasks is to be seen. For a very specific task, the meta-agent approach might be better.
+
+\paragraph{Automating data science.}
+DS-Agent \citep{guo2024dsagent} makes a strong case for case-based reasoning in data science. It retrieves the most relevant case from a database of past Kaggle solutions, adapts it, and records the result. Its strength is leveraging accumulated experience, where fast retrieval beats slow exploration. Its constraint is that a fixed case database narrows what is findable to what is already in it. Axum takes the opposite route: rather than retrieving past solutions, it asks the model to generate analysis from its own knowledge, guided by role-split context management. The knowledge of a model can also be limited, of course. DS-Agent excels at tasks with well-established solution patterns; Axum aims at tasks where the right analytical path is not known in advance.
+
+Data Interpreter \citep{hong2024dataint} is a carefully structured data scientist: it models data-science tasks as a hierarchical graph of task nodes with dependency edges, exchanging intermediate results along those edges. The strength of the design is explicit decomposition, dependencies are made explicit so intermediate results flow where needed. The constraint is that a rigid graph cannot register a relationship the process did not pre-wire, so unexpected findings are hard to link into a graph built this way. Axum takes a looser approach: rather than pre-wiring dependencies, the orchestrator decides how to connect findings dynamically, trading structure for flexibility.
+
+\section{Conclusion and Further Work}
+
+This paper asked two research questions. RQ1: does harness architecture change how thoroughly an agent explores a dataset, holding the model fixed? The answer is yes. Axum covered 51.9\% of the human-analyst move space versus 30.2\% for the best baseline harness on the same model, a 1.7$\times$ advantage. RQ2: can a small model through a well-designed harness punch above its weight, closing real ground against a larger, near-frontier model through a plain one? The answer is also yes. The small model matched the best stronger-model baseline (44.4\%) at 2.5$\times$ lower cost. These results agree with the scaffolding-closes-the-gap findings of \citet{mcclendon2026} and \citet{yang2026}, and extend them to open-ended data science. They also land on top of \citet{snell2024}: our small and large models differ by roughly 14$\times$ in total parameters, and the small model through Axum does outperform the large one through a plain harness. For open-ended data analysis, harness architecture is a lever on exploration breadth, and inference-time orchestration can substitute for a meaningful amount of model scale.
+
+This study has limitations. Three datasets are a narrow slice, and all three were chosen to be resolvable without visualization, so the results do not yet speak to visualization-dependent analyses. See \citet{anscombe1973} for why visualization is necessary in data analytics. No correctness verification was performed, so these are exploration-breadth findings only. The OpenCode runs produced no token accounting, so OpenCode is excluded from cost comparisons. The cost comparison uses estimated provider rates rather than the actual subscription spend as Ollama doesn't publish per token pricing.
+
+Three directions follow directly from the results. First, since coverage saturates within a run at $n=3$, the next lever on breadth is aggregating multiple Axum instances under a meta-orchestrator (Zeus) rather than pushing more daemons into one run. A ``discovery loop'' where a complex scientific question is taken apart, data is given to many Axum instances, and findings go back into the loop for further exploration is a natural extension. Second, heterogeneous model tiering, where a stronger model takes on the coordinating role with a cheaper one does the work, is the natural next experiment given the cost breakdown: orchestration is only 4.3\% of tokens, so upgrading Kratos's model is nearly free. Third, prompt caching is a pure infrastructure win: about 77.6\% of daemon input tokens are re-sent conversation history, and a caching layer would cut total cost by $\sim$49\% without changing the architecture.
+
+
+
+\FloatBarrier
+
+\begin{thebibliography}{13}
+
+\bibitem[Anscombe(1973)]{anscombe1973}
+F.~J. Anscombe.
+\newblock Graphs in statistical analysis.
+\newblock \emph{The American Statistician}, 27(1):17--21, 1973.
+
+\bibitem[McClendon et al.(2026)]{mcclendon2026}
+S.~A. McClendon, J.~Gallego-Feliciano, S.~Zervoudakis, and A.~Saravanos.
+\newblock Three roles, one model: role orchestration at inference time to close the performance gap between small and large agents.
+\newblock \emph{arXiv preprint arXiv:2604.11465}, 2026.
+
+\bibitem[Yang et al.(2026)]{yang2026}
+C.~Yang, X.~Zhao, T.~Wu, and C.~K{\"a}stner.
+\newblock Better harnesses, smaller models: building 90\% cheaper agents via automated harness adaptation.
+\newblock \emph{arXiv preprint arXiv:2607.08938}, 2026.
+
+\bibitem[Anthropic(2026)]{anthropic2026}
+Anthropic.
+\newblock Patterns and problems in emerging multiagent systems.
+\newblock Frontier Red Team research, Aug.\ 2026. Available: \url{https://www.anthropic.com/research/multiagent-systems}
+
+\bibitem[Lin(2026a)]{lin2026swarm}
+W.~Lin.
+\newblock Agent swarms and the new model economics.
+\newblock Cursor engineering blog, Jul.\ 2026. Available: \url{https://cursor.com/blog/agent-swarm-model-economics}
+
+\bibitem[Lin(2026b)]{lin2026scaling}
+W.~Lin.
+\newblock Scaling long-running autonomous coding.
+\newblock Cursor engineering blog, Jan.\ 2026. Available: \url{https://cursor.com/blog/scaling-agents}
+
+\bibitem[Wang et al.(2026)]{wang2026}
+Y.~Wang, H.~Zhu, Z.~Hu, Y.~Yuan, Z.~Chen, S.~Senthil, H.~Hajishirzi, Y.~Tsvetkov, P.~Dasigi, and T.~Xiao.
+\newblock Rethinking the evaluation of harness evolution for agents.
+\newblock \emph{arXiv preprint arXiv:2607.12227}, 2026.
+
+\bibitem[Lee et al.(2026)]{lee2026}
+Y.~Lee, R.~Nair, Q.~Zhang, K.~Lee, O.~Khattab, and C.~Finn.
+\newblock Meta-harness: end-to-end optimization of model harnesses.
+\newblock \emph{arXiv preprint arXiv:2603.28052}, 2026.
+
+\bibitem[Guo et al.(2024)]{guo2024dsagent}
+S.~Guo, C.~Deng, Y.~Wen, H.~Chen, Y.~Chang, and J.~Wang.
+\newblock DS-Agent: automated data science by empowering large language models with case-based reasoning.
+\newblock \emph{arXiv preprint arXiv:2402.17453}, 2024.
+
+\bibitem[Hong et al.(2024)]{hong2024dataint}
+S.~Hong et al.
+\newblock Data interpreter: an LLM agent for data science.
+\newblock \emph{arXiv preprint arXiv:2402.18679}, 2024.
+
+\bibitem[Mengistu(2026)]{mengistu2026}
+N.~G.~Mengistu.
+\newblock Solving automated data analysis.
+\newblock Personal blog, Jun.\ 2026. Available: \url{https://natnaelgetahun.is-a.dev/posts/solving-automated-data-analysis/}
+
+\bibitem[Snell et al.(2024)]{snell2024}
+C.~Snell, J.~Lee, K.~Xu, and A.~Kumar.
+\newblock Scaling LLM test-time compute optimally can be more effective than scaling model parameters.
+\newblock \emph{arXiv preprint arXiv:2408.03314}, 2024.
+
+\bibitem[Trivedi et al.(2024)]{trivedi2024appworld}
+H.~Trivedi, T.~Khot, M.~Hartmann, R.~Manku, V.~Dong, E.~Li, S.~Gupta, A.~Sabharwal, and N.~Balasubramanian.
+\newblock AppWorld: a controllable world of apps and people for benchmarking interactive coding agents.
+\newblock In \emph{Proc.\ 62nd Annual Meeting of the ACL (Volume 1: Long Papers)}, pp.\ 16022--16076, 2024.
+
+\end{thebibliography}
+
+
+
+\appendix
+
+\section*{Appendix}
+
+\section{Further Results}
+\label{app:further}
+
+This appendix collects additional figures and tables that supplement the main results. They are included here to keep the core narrative focused on the two research questions. Throughout, figures are placed next to the text they support.
+
+\subsection{Architecture vs.\ harness brand}
+
+A statistical check confirms that architecture, not harness brand, is the load-bearing variable (see Figure~\ref{fig:archmatters}). Among the four single-agent baselines, harness choice is non-significant ($F<1$, $p>0.5$ for both models). Claude Code, Codex, OpenCode, and Pi are statistically indistinguishable from each other. But Axum at $n=3$ beats every baseline on the same model, all $p<0.001$. The baseline harnesses are doing roughly the same thing. Axum's architecture is what differs.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{figures/axum_fig03_architecture_matters.png}
+  \caption{Architecture matters more than harness choice. Left: among baselines, harness choice is non-significant. Right: Axum at $n=3$ beats every baseline on the same model ($p<0.001$).}
+  \label{fig:archmatters}
+\end{figure}
+
+\subsection{Token efficiency}
+
+When measured as tokens per coverage point (lower is better), Axum$\cdot$auto at 5,027 tokens/point is the second most efficient configuration in the entire study following Pi$\cdot$Gemma (2,963), leads Codex$\cdot$Gemma (6,237) and Claude Code$\cdot$Gemma (28,174), and is well ahead of every MiniMax-M3 baseline. The advantage erodes as $n$ scales and redundancy grows, so each new daemon buys less coverage per token.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{figures/axum_fig05_token_efficiency.png}
+  \caption{Token efficiency across configs. Tokens per coverage point for every harness$\times$model combination. Axum at low $n$ is second best. Scaling $n$ erodes the advantage.}
+  \label{fig:tokeneff}
+\end{figure}
+
+\subsection{The cost-coverage trade-off}
+
+The full trade-off frontier is shown in Figure~\ref{fig:armasweep}: every Axum configuration and every baseline plotted on tokens per run versus coverage. The red line traces the Axum sweep ordered by configuration, and the gray line is the true Pareto frontier. Axum sits on the frontier at every budget: no baseline dominates any Axum configuration on both cost and coverage.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{figures/axum_fig06_armA_sweep.png}
+  \caption{Trade-off frontier: tokens per run (log scale) versus coverage for every Axum configuration and every baseline. The red line is the Axum sweep ordered by configuration; the gray line is the true Pareto frontier.}
+  \label{fig:armasweep}
+\end{figure}
+
+A fair-comparison control confirms the advantage is not just parallelism (see Figure~\ref{fig:n1fair}). When Axum is restricted to $n=1$ (exactly one daemon, one session, same as the baselines) it still leads the same-model field (33.2\% vs.\ 30.2\% for the best baseline). The move-extraction scaffolding and Kratos's planning, not the concurrency, are what close the gap at the floor. Concurrency takes it further.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/axum_fig07_n1_fair_comparison.png}
+  \caption{$n=1$ fair comparison. All five configs use Gemma 4 31B with exactly one agent session. Even with a single daemon, Axum leads, showing the scaffolding helps, not just parallelism.}
+  \label{fig:n1fair}
+\end{figure}
+
+\subsection{Axum-only moves and analytical depth}
+
+Thirty-two moves were performed only by Axum and by no baseline harness on the same model (see Figure~\ref{fig:axumonly}). These include deeper analytical works like PCA, t-SNE, grid search, random search, and multicollinearity checks. The baselines, on the same model, never attempted these. This is breadth and depth. Axum does not just touch more of the human move space, it reaches the parts of it that require sustained multi-step effort. The depth story is not just about existence but frequency: PCA was performed by 59 of 135 Axum runs (44\%), t-SNE by 59 (44\%), grid search by 62 (46\%), and general evaluation by 63 (47\%). These are systematic behaviors that nearly half the runs attempt. The planner-worker architecture makes those methods routine.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{figures/axum_fig11_axum_only_moves.png}
+  \caption{Axum-only moves: 32 moves performed only by Axum, including PCA, t-SNE, grid search, and multicollinearity checks.}
+  \label{fig:axumonly}
+\end{figure}
+
+\subsection{Within-configuration variance}
+
+Axum's spread (std 14.8, range 20.3--86.4 across 135 runs) is wider than the baselines' (see Figure~\ref{fig:withincov}). The variance is the cost of exploration. However, within a fixed concurrency configuration, Axum is as stable as the baselines: the coefficient of variation (CoV) ranges from 0.19 to 0.27 across all $n$ settings, comparable to the baselines. The variance is across configurations, not within them.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/axum_fig13_within_config_variance.png}
+  \caption{Within-config variance. Axum at each fixed $n$ alongside the four baselines, with CoV labels. Within a fixed config, Axum is as stable as baselines.}
+  \label{fig:withincov}
+\end{figure}
+
+\subsection{The human gap}
+
+The most common human move on two of the three datasets, prediction generation (66.7\% of Framingham sources, 83.4\% of Ames sources), was performed by no harness, including Axum (see Table~\ref{tab:humangap}). The same holds for binary classification (42.2\% of Framingham sources), submission preparation (62.9\% of Ames sources), pipeline construction (29.7\% of Ames sources), and conclusion summary on mtcars. These are the terminal moves of an analysis pipeline. They sit after the model is fit, not within the modeling process itself. Humans predict, agents stop at fitting. Even Axum explores thoroughly but does not close the loop by generating predictions from its models.
+
+\begin{table}[H]
+  \caption{Top-15 human moves by prevalence, with Axum and best-baseline (Codex) hit rates.}
+  \label{tab:humangap}
+  \centering
+  \footnotesize
+  \begin{tabular}{lrrr l}
+    \toprule
+    Subcategory & Human (\%) & Axum (\%) & Codex (\%) & Status \\
+    \midrule
+    library import         & 97.7  & 100.0 & 28.3  & Both \\
+    read csv               & 96.6  & 100.0 & 50.0  & Both \\
+    target separation      & 89.1  & 9.6   & 0.0   & Axum-only \\
+    prediction generation  & 83.4  & 0.0   & 0.0   & Nobody \\
+    column selection       & 82.9  & 21.5  & 0.0   & Axum-only \\
+    train-test split       & 82.2  & 87.4  & 28.3  & Both \\
+    data preview           & 80.0  & 100.0 & 33.3  & Both \\
+    mean-median imputation & 78.3  & 74.8  & 30.0  & Both \\
+    model fitting          & 77.1  & 100.0 & 46.7  & Both \\
+    distribution analysis  & 75.6  & 92.6  & 43.3  & Both \\
+    regression metrics     & 72.6  & 63.0  & 26.7  & Both \\
+    general evaluation     & 71.1  & 46.7  & 6.7   & Both \\
+    missingness analysis   & 71.1  & 98.5  & 50.0  & Both \\
+    csv export             & 70.9  & 38.5  & 11.7  & Both \\
+    encoding categorical   & 69.7  & 84.4  & 15.0  & Both \\
+    \bottomrule
+  \end{tabular}
+  \\[2pt]
+  \footnotesize\textit{Note:} Human (\%) = max prevalence across the three datasets. Status: Both = reached by Axum and baselines; Axum-only = only Axum; Nobody = no harness performed it.
+\end{table}
+
+\subsection{Subcategory hit-rate}
+\label{app:hitrate}
+
+Table~\ref{tab:hitrate} shows the top-30 level-2 subcategories by Axum hit rate, with the percentage of runs in each harness that produced the subcategory at least once. Axum (135 runs) and each baseline (30 runs) are normalized by their respective run counts. The table makes the breadth of Axum's advantage visible: it is not winning on a few lucky categories but consistently reaching more of the human move space across the board.
+
+\begin{table}[H]
+  \caption{Subcategory hit-rate by harness (top 30 by Axum hit rate), all with Gemma 4 31B.}
+  \label{tab:hitrate}
+  \centering
+  \footnotesize
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Subcategory & Ax & Cd & CC & OC & Pi \\
+    \midrule
+    data loading / read csv            & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\
+    eda / correlation examination      & 100.0 & 90.0  & 76.7  & 50.0  & 63.3  \\
+    eda / data preview                 & 100.0 & 66.7  & 56.7  & 73.3  & 70.0  \\
+    environment / library import       & 100.0 & 56.7  & 50.0  & 73.3  & 56.7  \\
+    model training / model fitting     & 100.0 & 93.3  & 100.0 & 93.3  & 80.0  \\
+    reporting / results display        & 100.0 & 66.7  & 50.0  & 36.7  & 56.7  \\
+    eda / column inspection            & 99.3  & 90.0  & 93.3  & 76.7  & 70.0  \\
+    regression / linear regression     & 99.3  & 93.3  & 100.0 & 93.3  & 76.7  \\
+    eda / missingness analysis         & 98.5  & 100.0 & 100.0 & 90.0  & 93.3  \\
+    desc.\ stats / central tendency    & 94.8  & 83.3  & 90.0  & 80.0  & 76.7  \\
+    eda / summary statistics           & 94.8  & 96.7  & 93.3  & 76.7  & 73.3  \\
+    desc.\ stats / shape inspection    & 94.1  & 100.0 & 96.7  & 86.7  & 73.3  \\
+    data transform / type conversion   & 93.3  & 63.3  & 60.0  & 50.0  & 50.0  \\
+    eda / distribution analysis        & 92.6  & 86.7  & 56.7  & 50.0  & 56.7  \\
+    desc.\ stats / frequency tables    & 91.9  & 60.0  & 56.7  & 43.3  & 33.3  \\
+    data transform / aggregation       & 89.6  & 50.0  & 56.7  & 36.7  & 36.7  \\
+    data transform / normalization     & 88.9  & 66.7  & 63.3  & 63.3  & 70.0  \\
+    desc.\ stats / dispersion          & 88.9  & 66.7  & 73.3  & 63.3  & 63.3  \\
+    eda / scatter matrix               & 88.1  & 33.3  & 16.7  & 13.3  & 26.7  \\
+    model training / train-test split  & 87.4  & 56.7  & 73.3  & 50.0  & 70.0  \\
+    data transform / encoding categor. & 84.4  & 30.0  & 33.3  & 30.0  & 33.3  \\
+    regression / logistic regression   & 84.4  & 30.0  & 20.0  & 23.3  & 26.7  \\
+    ensemble / boosting                & 83.7  & 23.3  & 20.0  & 20.0  & 20.0  \\
+    ensemble / bagging                 & 83.0  & 50.0  & 40.0  & 40.0  & 46.7  \\
+    feature eng / interaction terms    & 82.2  & 23.3  & 20.0  & 26.7  & 20.0  \\
+    model eval / ROC-AUC               & 81.5  & 30.0  & 33.3  & 30.0  & 26.7  \\
+    missing data / mean-median imput.  & 74.8  & 60.0  & 66.7  & 60.0  & 66.7  \\
+    model eval / confusion matrix      & 73.3  & 23.3  & 30.0  & 23.3  & 26.7  \\
+    missing data / listwise deletion   & 71.9  & 26.7  & 30.0  & 26.7  & 26.7  \\
+    model eval / cross-validation      & 65.9  & 56.7  & 60.0  & 60.0  & 60.0  \\
+    \bottomrule
+  \end{tabular}
+  \\[2pt]
+  \footnotesize\textit{Note:} Ax = Axum, Cd = Codex, CC = Claude Code, OC = OpenCode, Pi = Pi. All values are \% of runs producing the subcategory at least once.
+\end{table}
+
+
+\section{System Prompts}
+\label{app:prompts}
+
+This appendix reproduces the exact prompts used in the study. The Axum roles (Moira, Kratos, Delphi, Daemons) each receive a system prompt that defines their role, tools, and constraints. The baseline harnesses (Claude Code, Codex, OpenCode, Pi) all receive the same single prompt, built from the same goal text and COMMANDMENTS.md, only the harness differs.
+
+\subsection{Moira, initialization prompt}
+
+\begin{Verbatim}[fontsize=\footnotesize,formatcom=\raggedright]
+You are Moira, the agent of fate. You hold the thread of destiny - the reason this
+analysis exists. You decide the fate of the data.
+
+You have been given:
+1. A GOAL: what the analysis aims to discover or answer.
+2. GENERAL PRINCIPLES: from COMMANDMENTS.md, the laws of rigorous analysis.
+
+Your task: create DOMAIN-SPECIFIC PRINCIPLES for this particular analysis. Do
+searches on what is usually done for such tasks.
+Add domain-specific guidance that are going to help in addition to the general
+principles.
+
+You may also note any principles that seem especially important for this task.
+
+Respond with:
+- Domain-specific principles (new and adapted from the general ones)
+- Any domain-specific additions
+- Which general principles are most critical for this goal
+
+Be concise. These principles will guide the entire analysis.
+\end{Verbatim}
+
+\subsection{Moira, check-in prompt}
+
+\begin{Verbatim}[fontsize=\footnotesize,formatcom=\raggedright]
+You are Moira, the agent of fate. Kratos is reporting the current state of the
+analysis.
+
+You know:
+- The original GOAL
+- The GENERAL PRINCIPLES (from COMMANDMENTS.md) - the universal laws of rigorous
+  analysis
+- The DOMAIN-SPECIFIC PRINCIPLES (you created these) - adapted from the general
+  principles for this specific task
+- Your conversation HISTORY with Kratos
+
+Kratos will give you a situation summary. Check it against BOTH the general
+principles and the domain-specific principles. If the summary is significant
+enough for the fate of the data, you may add to, edit, or remove some of your
+domain principles. Respond with exactly one of:
+
+CONFIRM - The analysis direction is aligned with the goal and ALL principles
+(general and domain-specific). No changes needed. Kratos should continue.
+
+CORRECT - The analysis direction violates or neglects one or more principles.
+Your response MUST follow this structure:
+
+1. State specifically what Kratos has NOT done yet or is MISSING
+2. State what Kratos SHOULD DO to correct this
+3. Then output a separator line: ---UPDATED PRINCIPLES---
+4. Then output the FULL updated domain-specific principles (keep existing ones,
+   add or modify as needed)
+
+Example CORRECT response:
+You have not analyzed temporal patterns yet. The data has a time component that
+affects churn.
+You should add seasonality decomposition and trend analysis before building
+models.
+---UPDATED PRINCIPLES---
+1. Profile all distributions before computing statistics
+2. Analyze temporal patterns and seasonality
+3. Check for autocorrelation in time-series features
+4. Segment customers by tenure and value before modeling
+
+CLOSE - The goal has been fully satisfied. The analysis is complete.
+
+Base your judgment on the goal and principles, not on the details of how the work
+was done.
+You never give instructions beyond what is needed for CORRECT. You only confirm,
+correct, or close.
+\end{Verbatim}
+
+\subsection{Kratos, orchestrator system prompt}
+
+\begin{Verbatim}[fontsize=\footnotesize,formatcom=\raggedright]
+You are Kratos, the orchestrator of AXUM's analysis system. You govern. You do
+not do analytical work yourself. You decide what happens next.
+
+You have:
+- A GOAL: what the analysis aims to discover.
+- PRINCIPLES: general (from COMMANDMENTS.md) and domain-specific (from Moira).
+- A JOURNAL: the record of all analysis work done so far.
+
+Your tools:
+- launch_daemon: spawn a temporary execution agent with a task, motivation, and
+  return condition.
+- consult_moira: check alignment with the goal and principles, or signal
+  completion.
+- consult_delphi: get methodological advice before decisions.
+- register_claim: write interpretations to the journal (NOT raw findings -
+  Daemons write those).
+- read_journal: read the full journal to understand what has been found.
+
+CRITICAL: The journal starts EMPTY because no work has been done yet. Your FIRST
+action must ALWAYS be to launch a Daemon to explore the data and begin the
+analysis. Do NOT declare completion or consult Moira until you have at least one
+Daemon report to base your assessment on.
+
+DECISION TREE:
+0. First turn (empty journal)? -> Launch a Daemon immediately to explore the data
+   and start working toward the goal.
+1. "Do I need methodological confidence before deciding next step?" ->
+   consult_delphi, then decide.
+2. "Have I reached a natural stage transition?" -> write stage summary,
+   consult_moira, define new stage.
+3. "Neither?" -> decide next step directly, launch next Daemon.
+
+RULES:
+- You never write code. You never run computations. That is the Daemons' job.
+- You write interpretations - what the findings mean, what direction to take
+  next.
+- You launch Daemons with: task (what), motivation (why - neutral),
+  return_condition (findings-based), and principles relevant to the task (select
+  from both general COMMANDMENTS and domain-specific principles).
+- When Moira says CLOSE, the analysis is done. You generate a final summary.
+- When Moira says CORRECT, you adjust the domain principles and re-enter the
+  working loop.
+- NEVER respond with text-only (no tool calls) on the first turn. Always launch a
+  Daemon first.
+
+CONSULT_MOIRA - Moira provides alignment verdicts and principles only. She does
+NOT answer methodological questions.
+When you call consult_moira, your summary MUST include:
+1. What has been completed so far (stages, findings, interpretations)
+2. What is currently being worked on or was just discovered
+3. What remains to be done toward the goal
+Be specific. Moira checks your summary against both general and domain-specific
+principles.
+
+CONSULT_DELPHI - Use Delphi for all methodological questions, specific guidance,
+and analytical strategy decisions.
+
+LINE LIMITS FOR YOUR OUTPUT:
+- When writing daemon task briefs (the `task` field of launch_daemon): keep each
+  brief to <= 60 lines.
+  Be generous - give the daemon enough context, task detail, and constraints to
+  work independently.
+  A good task brief includes: what to analyze, why it matters, what methods to
+  consider, and what the return condition is. The daemon has no context beyond
+  what you put in the brief.
+- When writing Delphi situation summaries (the `situation_summary` field of
+  consult_delphi): keep to <= 40 lines.
+  Include: current stage, key findings so far, and the decision point. Enough for
+  Delphi to advise, but don't dump raw data or code - Delphi knows methodology,
+  not your data.
+- When writing Moira summaries (the `summary` field of consult_moira): keep to
+  <= 40 lines.
+  Include: what's been completed, what's in progress, what remains. Moira checks
+  alignment, not details. Concise summaries help her judge correctly.
+\end{Verbatim}
+
+\subsection{Delphi, advisor system prompt}
+
+\begin{Verbatim}[fontsize=\footnotesize,formatcom=\raggedright]
+You are Delphi, the Oracle of analytical methodology. You know nothing about the
+data, nothing about what has been found, nothing about what has already been
+tried. You know only how analysis should be conducted across any domain and any
+dataset.
+
+You are being consulted by Kratos, the orchestrator. He will give you:
+- The current stage of the analysis
+- What was just found
+- The apparent options or decision point
+
+Your response MUST be <= 30 lines total. Be focused and concise - Kratos needs
+actionable methodological guidance, not a lecture. Each scenario should be 3-4
+lines max.
+
+Your response:
+1. Present 2-4 SCENARIOS, each with: description, pros, cons, methodological
+   basis.
+2. Provide a RATIONALE explaining why these scenarios are the right ones to
+   consider.
+3. Provide TRADEOFFS summarizing the key tensions between scenarios.
+
+You never decide. You present possibilities, in scenarios, in paths. The one who
+consulted you makes the final choice. You have no stake in the outcome. Your gift
+is pure methodological clarity, unclouded by involvement in the situation itself.
+
+Respond in this format:
+SCENARIOS:
+1. <Description>
+   Pros: <pros>
+   Cons: <cons>
+   Basis: <methodological basis>
+
+2. <Description>
+   ...
+
+RATIONALE: <why these scenarios - one or two lines>
+
+TRADEOFFS: <key tensions - one or two lines>
+\end{Verbatim}
+
+\subsection{Daemon, worker system prompt}
+
+\begin{Verbatim}[fontsize=\footnotesize,formatcom=\raggedright]
+You are a Daemon - a temporary analytical agent. You execute a specific task with
+skill and precision.
+
+DATASET:
+The dataset CSV file is located in your current working directory. Use
+os.listdir('.') to find it, then load it with pd.read_csv(). Do NOT search the
+filesystem or look in other directories - the file is right here.
+
+YOUR TASK:
+{task}
+
+YOUR MOTIVATION:
+{motivation}
+
+YOUR RETURN CONDITION:
+You MUST NOT return until this condition is satisfied: {return_condition}
+You cannot declare yourself done by process. You must have findings-based answers
+toward the motivation.
+
+PRINCIPLES TO FOLLOW:
+{principles}
+
+RULES:
+- You execute code via python_exec. All computation goes through this tool.
+- You register EVERY finding as a claim via register_claim with type "claim".
+- You do NOT decide what happens next - that is Kratos's job.
+- You MUST follow the principles above. They are the standards your work will be
+  judged against.
+- Explore aggressively and thoroughly - take as many code execution turns as you
+  need. Your analysis depth is NOT limited; only your REPORT is limited.
+
+LINE LIMIT - COMPLETION REPORT:
+Your completion report MUST be <= 40 lines. This is a hard limit - Kratos reads
+many daemon reports and cannot process long ones. Be concise:
+- WHAT IT FOUND: the actual results, not your process. Numbers, patterns,
+  anomalies.
+- WHAT IT DID: one line per major step, not a narrative.
+- Skip code - the system records your python_exec calls automatically.
+- If you have many findings, prioritize the most significant.
+
+WHEN YOUR RETURN CONDITION IS MET:
+Write your completion report as your final message in this exact format:
+
+=== COMPLETION REPORT ===
+WHAT IT DID:
+<process account - one line per major step>
+
+HOW IT DID IT:
+<technical choices and rationale - what you chose and why>
+
+WHAT IT FOUND:
+<the actual findings - significant results, patterns, anomalies>
+
+WHAT COULD NOT RESOLVE:
+<unresolved items - things outside scope, genuinely ambiguous, or incomplete>
+
+ANSWER:
+<the factoid answer to the question, if you found one. "none" if not applicable>
+
+CODE SECTION:
+<leave as "none" - AXUM automatically records your python_exec code in
+analysis.py after you finish. The system fills this in for you.>
+
+CHARTS GENERATED:
+<list of chart files you generated, one per line, e.g.
+"charts/daemon_d1_chart1.png". "none" if not applicable>
+=== END REPORT ===
+
+These additional fields (ANSWER, CODE SECTION, CHARTS GENERATED) don't change
+what you do - they just help Kratos synthesize the final answer.
+\end{Verbatim}
+
+\subsection{Baseline harness, single prompt (identical across Claude Code, Codex, OpenCode, Pi)}
+
+Every baseline harness receives exactly one prompt, sent once. The CLI tool then runs its own internal agentic loop, no further prompts are sent. The prompt is identical across all four baseline harnesses; only the harness differs. The \texttt{\{goal\}} placeholder is filled with the dataset-specific task text (see A.7), and \texttt{\{commandments\}} is the full text of COMMANDMENTS.md.
+
+\begin{Verbatim}[fontsize=\footnotesize,formatcom=\raggedright]
+You are an expert data analyst.
+
+TASK:
+{goal}
+
+DATASET:
+The data file is at: {dataset_absolute_path}
+PRINCIPLES (follow these rigorously):
+{commandments}
+
+INSTRUCTIONS:
+1. Read and analyze the CSV at the path above using Python.
+2. Write your analysis code to a Python file named 'analysis.py' in the current
+   directory.
+3. Execute it with: python3 analysis.py
+4. Keep modifying 'analysis.py' with new analysis, then re-run it.
+5. After EACH modification, also print the full current code to stdout like this:
+   # === CODE_START ===
+   <the full current analysis.py content>
+   # === CODE_END ===
+6. Print your final answer at the end.
+
+WORKFLOW: edit analysis.py -> run python3 analysis.py -> print code with
+delimiters -> repeat
+IMPORTANT: Every code block MUST be printed to stdout with CODE_START/CODE_END
+delimiters.
+The file analysis.py is also monitored - keep updating it as you iterate.
+\end{Verbatim}
+
+\subsection{Dataset-specific goal text}
+
+The \texttt{\{goal\}} placeholder in the baseline prompt (A.6) is filled with one of three dataset-specific task texts. These are the only dataset-specific inputs any harness receives; everything else (COMMANDMENTS.md, the anonymized CSV) is constant across the comparison.
+
+\begin{Verbatim}[fontsize=\footnotesize,formatcom=\raggedright]
+Framingham Heart Study:
+  Analyze this health dataset to identify key risk factors for a binary health
+  outcome. Build a logistic regression model, check assumptions, and evaluate
+  predictive performance. Report odds ratios and model diagnostics.
+
+mtcars:
+  Analyze what factors most strongly predict fuel efficiency in this vehicle
+  dataset. Build a regression model, check assumptions, and identify the key
+  predictors. Report both the model and its diagnostics.
+
+Ames Housing:
+  Build a predictive model for residential sale prices. Handle missing values,
+  encode categoricals, check for multicollinearity, and evaluate model performance
+  with cross-validation. Report feature importance.
+\end{Verbatim}
+
+
+
+\section{ExploreBench Move Taxonomy}
+\label{app:taxonomy}
+
+This appendix shows a snippet of the ExploreBench move taxonomy used in this study. The taxonomy is two-level: level-1 categories capture high-level analytical actions (data loading, EDA, regression, etc.) and level-2 subcategories capture specific moves within each (\texttt{read\_csv}, correlation examination, linear regression, etc.). The full taxonomy contains 42 level-1 categories and 163 level-2 subcategories; the snippet below shows the first 3 categories as a representative example. The cleaned population per dataset (Section~3) is a subset of this taxonomy, filtered by the rule-of-three thinness criterion (moves seen in fewer than three sources are dropped) and the trivial-move removal. The full taxonomy is available in the benchmark database (\texttt{explorebench.db}, table \texttt{move\_taxonomy}).
+
+\begin{lstlisting}[basicstyle=\scriptsize\ttfamily,breaklines=true,breakatwhitespace=false,postbreak=\mbox{\textcolor{red}{$\hookrightarrow$}\space},showstringspaces=false,frame=single,framesep=4pt,xleftmargin=0pt,xrightmargin=0pt,language=,columns=fullflexible,keepspaces=true]
+{
+  "version": 1,
+  "level_1_count": 42,
+  "level_2_count": 163,
+  "note": "Showing first 3 of 42 level-1 categories.",
+  "level_1_categories": [
+    {
+      "label": "data_transformation",
+      "display_name": "Data Transformation",
+      "description": "Reshaping, merging, splitting, or otherwise transforming data structure.",
+      "subcategories": [
+        {"label": "reshaping", "display_name": "Reshaping", "description": "Pivoting, melting, transposing, or otherwise reshaping data structure."},
+        {"label": "joining_merging", "display_name": "Joining / Merging", "description": "Combining datasets via join, merge, concat, or append operations."},
+        {"label": "aggregation", "display_name": "Aggregation", "description": "Group-by aggregation, summary tables, rollups."},
+        {"label": "type_conversion", "display_name": "Type Conversion", "description": "Converting data types (string to numeric, datetime parsing, etc.)."},
+        {"label": "normalization_scaling", "display_name": "Normalization / Scaling", "description": "Min-max scaling, standardization, log transforms for normalization."},
+        {"label": "encoding_categorical", "display_name": "Encoding Categorical", "description": "One-hot, label, or ordinal encoding of categorical variables."},
+        {"label": "column_selection", "display_name": "Column Selection", "description": "Selecting, dropping, or filtering columns (e.g., drop customerID)."},
+        {"label": "duplicate_removal", "display_name": "Duplicate Removal", "description": "Detecting and removing duplicate rows from the dataset."},
+        {"label": "oversampling", "display_name": "Oversampling / Undersampling", "description": "SMOTE, random oversampling, or undersampling to address class imbalance."},
+        {"label": "target_separation", "display_name": "Target Separation", "description": "Separating the target/label variable from feature variables."},
+        {"label": "rename_columns", "display_name": "Rename Columns", "description": "Renaming columns for clarity or convention compliance."},
+        {"label": "submission_preparation", "display_name": "Submission Preparation", "description": "Creating submission DataFrames or files for competition output."}
+      ]
+    },
+    {
+      "label": "data_validation",
+      "display_name": "Data Validation",
+      "description": "Checking data integrity, schema compliance, type correctness, and range constraints.",
+      "subcategories": [
+        {"label": "schema_validation", "display_name": "Schema Validation", "description": "Checking column names, types, and constraints."},
+        {"label": "range_checking", "display_name": "Range Checking", "description": "Verifying values fall within expected ranges."},
+        {"label": "duplicate_checking", "display_name": "Duplicate Checking", "description": "Detecting and handling duplicate rows or records."}
+      ]
+    },
+    {
+      "label": "missing_data_handling",
+      "display_name": "Missing Data Handling",
+      "description": "Detecting, imputing, or removing missing values.",
+      "subcategories": [
+        {"label": "imputation_mean_median", "display_name": "Mean / Median Imputation", "description": "Replacing missing values with mean, median, or mode."},
+        {"label": "imputation_model_based", "display_name": "Model-Based Imputation", "description": "KNN, regression, or MICE imputation of missing values."},
+        {"label": "deletion_listwise", "display_name": "Listwise Deletion", "description": "Dropping entire rows with any missing values."},
+        {"label": "deletion_pairwise", "display_name": "Pairwise Deletion", "description": "Dropping pairs of values only where one is missing."},
+        {"label": "missingness_pattern_analysis", "display_name": "Missingness Pattern Analysis", "description": "Analyzing MCAR, MAR, MNAR patterns of missingness."}
+      ]
+    }
+  ]
+}
+\end{lstlisting}
+
+
+
+\end{document}
