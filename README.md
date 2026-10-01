@@ -100,9 +100,7 @@ can be re-derived without new experiments:
   beyond sampling the same agent several times.
 - **Role ablations.** The goal-holder removed entirely (64.2% -> 54.9%,
   Welch t = 5.09) and the advisor removed (56.2% -> 54.4%, t = 0.79), on
-  Framingham at the same worker budget. The ablation databases are not in this
-  repo; the numbers are reproducible from `stageb_c4.db` and
-  `stageb_c4_swarm.db` in the full DB archive.
+  Framingham at the same worker budget.
 
 ## The shipped database
 
