@@ -1,12 +1,22 @@
 # Harness Engineering Can Make Small Language Models Explore More than Large Language Models
 
-Reproduction repo for the paper by Natnael G. Mengistu.
+Reproduction repo for the paper by Natnael G. Mengistu and Amanuel Gizachew Abebe.
 
 On ExploreBench, a benchmark built from how human analysts work through data,
-the Axum harness gets Gemma 4 31B to cover 51.9% of the human move space.
-The best baseline (Codex) on the same model covers 30.2%. Axum with the 31B
-model also beats the best baseline running MiniMax M3, a model with roughly
-14x the parameters (44.4%), at $0.24 per run versus $0.60.
+the Axum harness gets Gemma 4 31B to cover 51.9% of the human move space,
+against 30.2% for the best baseline (Codex) on the same model. That aggregate
+pools every worker count from 1 to 20, so the controlled result is the scaling
+curve: coverage rises from 33.2% at one worker to 64.7% at fifteen, saturating
+after three, and it survives a union-of-k repeated-sampling control at matched
+token budgets. Five independent Codex runs union to 41.9% at 0.94M tokens;
+Axum at five workers reaches 56.1% at 1.07M.
+
+A second, descriptive comparison runs the same baselines on MiniMax M3, a model
+with roughly 14x the total parameter count. Axum with the 31B model covers more
+of the move space than the strongest baseline on MiniMax M3 (51.9% vs 44.4%)
+at lower estimated cost ($0.24 vs $0.60 per run). Because that comparison
+changes model and harness together, the paper reports it as descriptive rather
+than as evidence that harness design substitutes for model scale.
 
 This repo ships everything to verify those numbers and regenerate every
 figure: the results database, the human reference population, all three task
@@ -74,6 +84,26 @@ exports) and excludes moves performed by fewer than 3 human analysts.
 Per dataset: Axum covers 49.9% / 64.3% / 41.6% vs baselines at 28.8% /
 38.2% / 27.1%.
 
+Coverage moves are matched on the level-2 subcategory label. Path matching
+(category/subcategory) is not used because the level-1 assignment differs
+between the human-extraction and harness-extraction sides for three labels,
+which is a taxonomy defect rather than a difference in behaviour.
+
+## Controls in the paper
+
+Two controls in the paper are computed from the runs in this database, so they
+can be re-derived without new experiments:
+
+- **Union-of-k repeated sampling.** The union of moves over every k-subset of
+  the five per-dataset baseline runs, compared against Axum at matched token
+  budgets. This is the direct test of whether orchestration adds coverage
+  beyond sampling the same agent several times.
+- **Role ablations.** The goal-holder removed entirely (64.2% -> 54.9%,
+  Welch t = 5.09) and the advisor removed (56.2% -> 54.4%, t = 0.79), on
+  Framingham at the same worker budget. The ablation databases are not in this
+  repo; the numbers are reproducible from `stageb_c4.db` and
+  `stageb_c4_swarm.db` in the full DB archive.
+
 ## The shipped database
 
 The full DB was 301 MB. 284 MB of that was raw CLI transcripts and 22 MB
@@ -106,6 +136,10 @@ figures display from pre-rendered PNGs; their analysis scripts are not in
 this repo. ExploreBench's outputs ship here, but the pipeline that mined
 Kaggle notebooks and papers to build them does not.
 
+Correctness of the analyses was not evaluated, and neither was correctness of
+subcategory assignment: extraction verifies that a quoted evidence span exists
+in the source, but not that the move was tagged into the right category.
+
 ## AI tool usage
 
 Most of the harness scaffolding was built with OpenCode and Pi, running
@@ -117,7 +151,7 @@ Ollama Cloud models (DeepSeek V4 Flash, Kimi K2.6, GLM 5.2).
 @inproceedings{mengistu2026harness,
   title     = {Harness Engineering Can Make Small Language Models Explore
                More than Large Language Models},
-  author    = {Mengistu, Natnael G.},
+  author    = {Mengistu, Natnael G. and Abebe, Amanuel Gizachew},
   year      = {2026}
 }
 ```
