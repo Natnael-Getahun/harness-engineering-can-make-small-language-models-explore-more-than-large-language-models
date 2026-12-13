@@ -1,0 +1,307 @@
+\begin{thebibliography}{28}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Anscombe(1973)]{anscombe1973}
+F.~J. Anscombe.
+\newblock Graphs in statistical analysis.
+\newblock \emph{The American Statistician}, 27\penalty0 (1):\penalty0 17--21,
+  1973.
+
+\bibitem[{Anthropic}(2025)]{anthropic2025}
+{Anthropic}.
+\newblock How we built our multi-agent research system.
+\newblock Anthropic engineering blog, June 2025.
+\newblock URL
+  \url{https://www.anthropic.com/engineering/multi-agent-research-system}.
+
+\bibitem[Belcak et~al.(2026)Belcak, Heinrich, Diao, Fu, Dong, Muralidharan,
+  Lin, and Molchanov]{belcak2026smalllanguagemodelsfuture}
+Peter Belcak, Greg Heinrich, Shizhe Diao, Yonggan Fu, Xin Dong, Saurav
+  Muralidharan, Yingyan~Celine Lin, and Pavlo Molchanov.
+\newblock Small Language Models are the Future of Agentic AI, 2026.
+\newblock URL \url{https://arxiv.org/abs/2506.02153}.
+
+\bibitem[Bertran et~al.(2026)Bertran, Fogliato, and
+  Wu]{bertran2026aianalystsdatasetnavigating}
+Martin Bertran, Riccardo Fogliato, and Zhiwei~Steven Wu.
+\newblock Many AI Analysts, One Dataset: Navigating the Agentic Data Science
+  Multiverse, 2026.
+\newblock URL \url{https://arxiv.org/abs/2602.18710}.
+
+\bibitem[Brown et~al.(2024)Brown, Juravsky, Ehrlich, Clark, Le, Ré, and
+  Mirhoseini]{brown2024largelanguagemonkeysscaling}
+Bradley Brown, Jordan Juravsky, Ryan Ehrlich, Ronald Clark, Quoc~V. Le,
+  Christopher Ré, and Azalia Mirhoseini.
+\newblock Large Language Monkeys: Scaling Inference Compute with Repeated
+  Sampling, 2024.
+\newblock URL \url{https://arxiv.org/abs/2407.21787}.
+
+\bibitem[Gu et~al.(2024)Gu, Shang, Jiang, Kuang, Lin, Lyu, Mao, Pan, Wu, Yu,
+  Zhang, Zhang, Zhu, Merrill, Heer, and Althoff]{gu-etal-2024-blade}
+Ken Gu, Ruoxi Shang, Ruien Jiang, Keying Kuang, Richard-John Lin, Donghe Lyu,
+  Yue Mao, Youran Pan, Teng Wu, Jiaqian Yu, Yikun Zhang, Tianmai~M. Zhang,
+  Lanyi Zhu, Mike~A Merrill, Jeffrey Heer, and Tim Althoff.
+\newblock {BLADE}: Benchmarking Language Model Agents for Data-Driven Science.
+\newblock In Yaser Al-Onaizan, Mohit Bansal, and Yun-Nung Chen, editors,
+  \emph{Findings of the Association for Computational Linguistics: EMNLP 2024},
+  pages 13936--13971, Miami, Florida, USA, November 2024. Association for
+  Computational Linguistics.
+\newblock \doi{10.18653/v1/2024.findings-emnlp.815}.
+\newblock URL \url{https://aclanthology.org/2024.findings-emnlp.815/}.
+
+\bibitem[Guo et~al.(2024)Guo, Deng, Wen, Chen, Chang, and
+  Wang]{guo2024dsagentautomateddatascience}
+Siyuan Guo, Cheng Deng, Ying Wen, Hechang Chen, Yi~Chang, and Jun Wang.
+\newblock DS-Agent: Automated Data Science by Empowering Large Language Models
+  with Case-Based Reasoning, 2024.
+\newblock URL \url{https://arxiv.org/abs/2402.17453}.
+
+\bibitem[Hong et~al.(2024)Hong, Lin, Liu, Liu, Wu, Zhang, Wei, Li, Chen, Zhang,
+  Wang, Zhang, Zhang, Yang, Zhuge, Guo, Zhou, Tao, Tang, Lu, Zheng, Liang, Fei,
+  Cheng, Gou, Xu, and Wu]{hong2024datainterpreterllmagent}
+Sirui Hong, Yizhang Lin, Bang Liu, Bangbang Liu, Binhao Wu, Ceyao Zhang,
+  Chenxing Wei, Danyang Li, Jiaqi Chen, Jiayi Zhang, Jinlin Wang, Li~Zhang,
+  Lingyao Zhang, Min Yang, Mingchen Zhuge, Taicheng Guo, Tuo Zhou, Wei Tao,
+  Xiangru Tang, Xiangtao Lu, Xiawu Zheng, Xinbing Liang, Yaying Fei, Yuheng
+  Cheng, Zhibin Gou, Zongze Xu, and Chenglin Wu.
+\newblock Data Interpreter: An LLM Agent For Data Science, 2024.
+\newblock URL \url{https://arxiv.org/abs/2402.18679}.
+
+\bibitem[Jiang et~al.(2025)Jiang, Schmidt, Srikanth, Xu, Kaplan, Jacenko, and
+  Wu]{jiang2025aideaidrivenexplorationspace}
+Zhengyao Jiang, Dominik Schmidt, Dhruv Srikanth, Dixing Xu, Ian Kaplan, Deniss
+  Jacenko, and Yuxiang Wu.
+\newblock AIDE: AI-Driven Exploration in the Space of Code, 2025.
+\newblock URL \url{https://arxiv.org/abs/2502.13138}.
+
+\bibitem[Jing et~al.(2025)Jing, Huang, Wang, Yao, Yu, Ma, Zhang, Du, and
+  Yu]{jing2025dsbenchfardatascience}
+Liqiang Jing, Zhehui Huang, Xiaoyang Wang, Wenlin Yao, Wenhao Yu, Kaixin Ma,
+  Hongming Zhang, Xinya Du, and Dong Yu.
+\newblock DSBench: How Far Are Data Science Agents from Becoming Data Science
+  Experts?, 2025.
+\newblock URL \url{https://arxiv.org/abs/2409.07703}.
+
+\bibitem[Kim et~al.(2026)Kim, Gu, Park, Park, Schmidgall, Heydari, Yan, Zhang,
+  Zhuang, Liu, Malhotra, Liang, Park, Yang, Xu, Du, Patel, Althoff, McDuff, and
+  Liu]{kim2026sciencescalingagentsystems}
+Yubin Kim, Ken Gu, Chanwoo Park, Chunjong Park, Samuel Schmidgall, A.~Ali
+  Heydari, Yao Yan, Zhihan Zhang, Yuchen Zhuang, Yun Liu, Mark Malhotra,
+  Paul~Pu Liang, Hae~Won Park, Yuzhe Yang, Xuhai Xu, Yilun Du, Shwetak Patel,
+  Tim Althoff, Daniel McDuff, and Xin Liu.
+\newblock Towards a Science of Scaling Agent Systems, 2026.
+\newblock URL \url{https://arxiv.org/abs/2512.08296}.
+
+\bibitem[Lee et~al.(2026)Lee, Nair, Zhang, Lee, Khattab, and
+  Finn]{lee2026metaharnessendtoendoptimizationmodel}
+Yoonho Lee, Roshen Nair, Qizheng Zhang, Kangwook Lee, Omar Khattab, and Chelsea
+  Finn.
+\newblock Meta-Harness: End-to-End Optimization of Model Harnesses, 2026.
+\newblock URL \url{https://arxiv.org/abs/2603.28052}.
+
+\bibitem[Li et~al.(2024)Li, Zang, Ma, Guo, Zheng, Liu, Niu, Wang, Yang, Liu,
+  Zhong, Zhou, Huang, and Zhang]{li2024autokagglemultiagentframeworkautonomous}
+Ziming Li, Qianbo Zang, David Ma, Jiawei Guo, Tuney Zheng, Minghao Liu, Xinyao
+  Niu, Yue Wang, Jian Yang, Jiaheng Liu, Wanjun Zhong, Wangchunshu Zhou, Wenhao
+  Huang, and Ge~Zhang.
+\newblock AutoKaggle: A Multi-Agent Framework for Autonomous Data Science
+  Competitions, 2024.
+\newblock URL \url{https://arxiv.org/abs/2410.20424}.
+
+\bibitem[Lin(2026{\natexlab{a}})]{lin2026scaling}
+W.~Lin.
+\newblock Scaling long-running autonomous coding.
+\newblock Cursor engineering blog, January 2026{\natexlab{a}}.
+\newblock URL \url{https://cursor.com/blog/scaling-agents}.
+
+\bibitem[Lin(2026{\natexlab{b}})]{lin2026swarm}
+W.~Lin.
+\newblock Agent swarms and the new model economics.
+\newblock Cursor engineering blog, July 2026{\natexlab{b}}.
+\newblock URL \url{https://cursor.com/blog/agent-swarm-model-economics}.
+
+\bibitem[Lopopolo(2026)]{lopopolo2026harness}
+R.~Lopopolo.
+\newblock Harness engineering: leveraging {Codex} in an agent-first world.
+\newblock OpenAI engineering blog, February 2026.
+\newblock URL \url{https://openai.com/index/harness-engineering/}.
+
+\bibitem[Majumder et~al.(2024)Majumder, Surana, Agarwal, Mishra, Meena,
+  Prakhar, Vora, Khot, Sabharwal, and
+  Clark]{majumder2024discoverybenchdatadrivendiscoverylarge}
+Bodhisattwa~Prasad Majumder, Harshit Surana, Dhruv Agarwal, Bhavana~Dalvi
+  Mishra, Abhijeetsingh Meena, Aryan Prakhar, Tirth Vora, Tushar Khot, Ashish
+  Sabharwal, and Peter Clark.
+\newblock DiscoveryBench: Towards Data-Driven Discovery with Large Language
+  Models, 2024.
+\newblock URL \url{https://arxiv.org/abs/2407.01725}.
+
+\bibitem[McClendon et~al.(2026)McClendon, Gallego-Feliciano, Zervoudakis, and
+  Saravanos]{mcclendon2026rolesmodelroleorchestration}
+S.~Aaron McClendon, Jorge Gallego-Feliciano, Stavros Zervoudakis, and Antonios
+  Saravanos.
+\newblock Three Roles, One Model: Role Orchestration at Inference Time to Close
+  the Performance Gap Between Small and Large Agents, 2026.
+\newblock URL \url{https://arxiv.org/abs/2604.11465}.
+
+\bibitem[Mengistu(2026)]{mengistu2026}
+N.~G. Mengistu.
+\newblock Solving automated data analysis.
+\newblock Personal blog, June 2026.
+\newblock URL
+  \url{https://natnaelgetahun.is-a.dev/posts/solving-automated-data-analysis/}.
+
+\bibitem[Snell et~al.(2024)Snell, Lee, Xu, and
+  Kumar]{snell2024scalingllmtesttimecompute}
+Charlie Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar.
+\newblock Scaling LLM Test-Time Compute Optimally can be More Effective than
+  Scaling Model Parameters, 2024.
+\newblock URL \url{https://arxiv.org/abs/2408.03314}.
+
+\bibitem[Team et~al.(2026)Team, Bai, Bai, Bao, Cai, Cao, Chai, Charles, Che,
+  Chen, Chen, Chen, Chen, Chen, Chen, Chen, Chen, Chen, Chen, Chen, Chen, Chen,
+  Chen, Chen, Chen, Chen, Chen, Chen, Chen, Cheng, Cheng, Chu, Cui, Deng, Diao,
+  Ding, Dong, Dong, Dong, Dong, Du, Du, Du, Du, Du, Fan, Fang, Feng, Feng, Fu,
+  Fu, Gao, Gao, Ge, Geng, Gong, Gong, Gongque, Gu, Gu, Gu, Guan, Guan, Guo,
+  Hao, He, He, He, He, He, He, Hong, Hu, Hu, Hu, Hu, Huang, Huang, Huang,
+  Huang, Jia, Jiang, Jiang, Jin, Jing, Lai, Li, Li, Li, Li, Li, Li, Li, Li, Li,
+  Li, Li, Li, Li, Li, Li, Li, Li, Li, Li, Li, Li, Li, Li, Li, Liao, Lin, Lin,
+  Lin, Lin, Lin, Liu, Liu, Liu, Liu, Liu, Liu, Liu, Liu, Liu, Liu, Liu, Liu,
+  Liu, Liu, Liu, Liu, Liu, Lu, Lu, Lu, Luo, Luo, Luo, Luo, Ma, Mao, Mei, Men,
+  Meng, Meng, Miao, Ni, Ouyang, Pan, Pang, Qian, Qin, Qin, Qiu, Qu, Shang,
+  Shao, Shen, Shen, Shi, Shi, Shi, Song, Song, Song, Song, Su, Su, Su, Sui,
+  Sun, Sun, Sun, Sung, Tai, Tang, Tang, Tang, Tang, Tao, Teng, Tian, Tian,
+  Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang,
+  Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang,
+  Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang, Wang,
+  Wei, Wei, Wen, Wen, Wu, Wu, Wu, Wu, Wu, Wu, Wu, Wu, Wu, Xiao, Xie, Xie, Xie,
+  Xing, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Xu, Yan, Yan,
+  Yang, Yang, Yang, Yang, Yang, Yang, Yang, Yang, Yang, Yang, Yang, Yang, Yang,
+  Yang, Yao, Ye, Ye, Ye, Ye, Yebo, Yin, Yu, Yu, Yu, Yu, Yuan, Yuan, Yuan, Yue,
+  Zeng, Zha, Zhan, Zhang, Zhang, Zhang, Zhang, Zhang, Zhang, Zhang, Zhang,
+  Zhang, Zhang, Zhang, Zhang, Zhang, Zhang, Zhang, Zhang, Zhang, Zhang, Zhang,
+  Zhao, Zhao, Zhao, Zhao, Zhao, Zhao, Zhao, Zhao, Zheng, Zheng, Zheng, Zheng,
+  Zhong, Zhong, Zhong, Zhou, Zhou, Zhou, Zhou, Zhu, Zhu, Zhu, Zhu, Zhu, Zhuang,
+  Zhuang, Zou, and Zu]{kimiteam2026kimik25visualagentic}
+Kimi Team, Tongtong Bai, Yifan Bai, Yiping Bao, S.~H. Cai, Yuan Cao, Ziwei
+  Chai, Y.~Charles, H.~S. Che, Cheng Chen, Guanduo Chen, Huarong Chen, Jia
+  Chen, Jianlong Chen, Jun Chen, Kefan Chen, Liang Chen, Ruijue Chen, Xinhao
+  Chen, Yanru Chen, Yanxu Chen, Yicun Chen, Yimin Chen, Yingjiang Chen, Yuankun
+  Chen, Yujie Chen, Yutian Chen, Zhirong Chen, Ziwei Chen, Dazhi Cheng, Yean
+  Cheng, Minghan Chu, Jialei Cui, Jiaqi Deng, Muxi Diao, Hao Ding, Mengfan
+  Dong, Mengnan Dong, Yuxin Dong, Yuhao Dong, Angang Du, Chenzhuang Du, Dikang
+  Du, Lingxiao Du, Yulun Du, Yu~Fan, Shengjun Fang, Qiulin Feng, Yichen Feng,
+  Garimugai Fu, Kelin Fu, Hongcheng Gao, Tong Gao, Yuyao Ge, Shangyi Geng,
+  Chengyang Gong, Xiaochen Gong, Zhuoma Gongque, Qizheng Gu, Xinran Gu, Yicheng
+  Gu, Longyu Guan, Shuhao Guan, Yuanying Guo, Xiaoru Hao, Dailan He, Tianhong
+  He, Weiran He, Wenyang He, Yibo He, Yunjia He, Chao Hong, Hao Hu, Jiaxi Hu,
+  Yangyang Hu, Zhenxing Hu, Ke~Huang, Ruiyuan Huang, Weixiao Huang, Zhiqi
+  Huang, Chaobo Jia, Tao Jiang, Zhejun Jiang, Xinyi Jin, Yu~Jing, Guokun Lai,
+  Aidi Li, C.~Li, Cheng Li, Fang Li, Guanghe Li, Guanyu Li, Haitao Li, Haoyang
+  Li, Jia Li, Jingwei Li, Junxiong Li, Lincan Li, Mo~Li, Weihong Li, Wentao Li,
+  Xinhang Li, Xinhao Li, Yang Li, Yanhao Li, Yiwei Li, Yuxiao Li, Zhaowei Li,
+  Zhaoxi Li, Zheming Li, Weilong Liao, Jiawei Lin, Xiaohan Lin, Yibo Lin,
+  Zhishan Lin, Zichao Lin, Cheng Liu, Chenyu Liu, Hongzhang Liu, Liang Liu,
+  Shaowei Liu, Shudong Liu, Shuran Liu, Tianwei Liu, Tianyu Liu, Weizhou Liu,
+  Xiangyan Liu, Yangyang Liu, Yanming Liu, Yibo Liu, Yuanxin Liu, Zhengying
+  Liu, Zhongnuo Liu, Enzhe Lu, Haoyu Lu, Zhiyuan Lu, G.~Luo, Junyu Luo, Tongxu
+  Luo, Yashuo Luo, Long Ma, Shaoguang Mao, Yuan Mei, Xin Men, Fanqing Meng,
+  Zhiyong Meng, Yibo Miao, Minqing Ni, Kun Ouyang, Siyuan Pan, Bo~Pang, Yuchao
+  Qian, Ruoyu Qin, Zeyu Qin, Jiezhong Qiu, Bowen Qu, Zeyu Shang, Youbo Shao,
+  Tianxiao Shen, Zhennan Shen, Juanfeng Shi, Lidong Shi, Shengyuan Shi, Feifan
+  Song, Pengwei Song, Tianhui Song, Xiaoxi Song, Hongjin Su, Jianlin Su,
+  Zhaochen Su, Lin Sui, Jinsong Sun, Junyao Sun, Tongyu Sun, Flood Sung,
+  Yunpeng Tai, Chuning Tang, Heyi Tang, Xiaojuan Tang, Zhengyang Tang, Jiawen
+  Tao, Shiyuan Teng, Chaoran Tian, Pengfei Tian, Bowen Wang, Chensi Wang,
+  Chuang Wang, Congcong Wang, Dingkun Wang, Dinglu Wang, Dongliang Wang, Feng
+  Wang, Hailong Wang, Haiming Wang, Hao Wang, Hengzhi Wang, Huaqing Wang, Hui
+  Wang, Jiahao Wang, Jinhong Wang, Jiuzheng Wang, Kaixin Wang, Linian Wang,
+  Qibin Wang, Shengjie Wang, Shuyi Wang, Si~Wang, Wei Wang, Xiaochen Wang,
+  Xinyuan Wang, Yao Wang, Yejie Wang, Yipu Wang, Yiqin Wang, Yucheng Wang,
+  Yuzhi Wang, Zhaoji Wang, Zhaowei Wang, Zhengtao Wang, Zhexu Wang, Zifan Wang,
+  Zihan Wang, Zizhe Wang, Chu Wei, Ming Wei, Chuan Wen, Zichen Wen, Chengjie
+  Wu, Haoning Wu, Junyan Wu, Rucong Wu, Wenhao Wu, Yuefeng Wu, Yuhao Wu, Yuxin
+  Wu, Zijian Wu, Chenjun Xiao, Jin Xie, Xiaotong Xie, Yuchong Xie, Bowei Xing,
+  Boyu Xu, Jianfan Xu, Jing Xu, Jinjing Xu, L.~H. Xu, Lin Xu, Suting Xu, Weixin
+  Xu, Xinbo Xu, Xinran Xu, Yangchuan Xu, Yichang Xu, Yuemeng Xu, Zelai Xu,
+  Ziyao Xu, Junjie Yan, Yuzi Yan, Guangyao Yang, Hao Yang, Junwei Yang, Kai
+  Yang, Ningyuan Yang, Xiaofei Yang, Xinlong Yang, Xinyu Yang, Ying Yang,
+  Yi~Yang, Yi~Yang, Zhen Yang, Zhilin Yang, Zonghan Yang, Haotian Yao, Dan Ye,
+  Haoran Ye, Wenjie Ye, Zhuorui Ye, Peng Yebo, Bohong Yin, Chengzhen Yu,
+  Longhui Yu, Tao Yu, Tianxiang Yu, Enming Yuan, Mengjie Yuan, Xiaokun Yuan,
+  Yang Yue, Weihao Zeng, Dunyuan Zha, Haobing Zhan, Dehao Zhang, Hao Zhang, Jin
+  Zhang, Puqi Zhang, Qiao Zhang, Rui Zhang, Xiaobin Zhang, Xiaoyun Zhang,
+  Y.~Zhang, Yadong Zhang, Yangkun Zhang, Yichi Zhang, Yizhi Zhang, Yongting
+  Zhang, Yu~Zhang, Yushun Zhang, Yutao Zhang, Yutong Zhang, Zheng Zhang,
+  Chenguang Zhao, Feifan Zhao, Jinxiang Zhao, Shuai Zhao, Xiangyu Zhao, Xuanle
+  Zhao, Yikai Zhao, Zijia Zhao, Huabin Zheng, Ruihan Zheng, Shaojie Zheng,
+  Tengyang Zheng, Junfeng Zhong, Longguang Zhong, Weiming Zhong, M.~Zhou,
+  Runjie Zhou, Xinyu Zhou, Zaida Zhou, Jinguo Zhu, Liya Zhu, Xinhao Zhu, Yuxuan
+  Zhu, Zhen Zhu, Jingze Zhuang, Weiyu Zhuang, Ying Zou, and Xinxing Zu.
+\newblock Kimi K2.5: Visual Agentic Intelligence, 2026.
+\newblock URL \url{https://arxiv.org/abs/2602.02276}.
+
+\bibitem[Trivedi et~al.(2024)Trivedi, Khot, Hartmann, Manku, Dong, Li, Gupta,
+  Sabharwal, and Balasubramanian]{trivedi-etal-2024-appworld}
+Harsh Trivedi, Tushar Khot, Mareike Hartmann, Ruskin Manku, Vinty Dong, Edward
+  Li, Shashank Gupta, Ashish Sabharwal, and Niranjan Balasubramanian.
+\newblock {A}pp{W}orld: A Controllable World of Apps and People for
+  Benchmarking Interactive Coding Agents.
+\newblock In Lun-Wei Ku, Andre Martins, and Vivek Srikumar, editors,
+  \emph{Proceedings of the 62nd Annual Meeting of the Association for
+  Computational Linguistics (Volume 1: Long Papers)}, pages 16022--16076,
+  Bangkok, Thailand, August 2024. Association for Computational Linguistics.
+\newblock \doi{10.18653/v1/2024.acl-long.850}.
+\newblock URL \url{https://aclanthology.org/2024.acl-long.850/}.
+
+\bibitem[Wang et~al.(2023)Wang, Wei, Schuurmans, Le, Chi, Narang, Chowdhery,
+  and Zhou]{wang2023selfconsistencyimproveschainthought}
+Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc Le, Ed~Chi, Sharan Narang,
+  Aakanksha Chowdhery, and Denny Zhou.
+\newblock Self-Consistency Improves Chain of Thought Reasoning in Language
+  Models, 2023.
+\newblock URL \url{https://arxiv.org/abs/2203.11171}.
+
+\bibitem[Wang et~al.(2026)Wang, Zhu, Hu, Yuan, Chen, Senthil, Hajishirzi,
+  Tsvetkov, Dasigi, and Xiao]{wang2026rethinkingevaluationharnessevolution}
+Yike Wang, Huaisheng Zhu, Zhengyu Hu, Yige Yuan, Zhengyu Chen, Shakti Senthil,
+  Hannaneh Hajishirzi, Yulia Tsvetkov, Pradeep Dasigi, and Teng Xiao.
+\newblock Rethinking the Evaluation of Harness Evolution for Agents, 2026.
+\newblock URL \url{https://arxiv.org/abs/2607.12227}.
+
+\bibitem[Yang et~al.(2026)Yang, Zhao, Wu, and
+  Kästner]{yang2026betterharnessessmallermodels}
+Chenyang Yang, Xinran Zhao, Tongshuang Wu, and Christian Kästner.
+\newblock Better Harnesses, Smaller Models: Building 90% Cheaper Agents via
+  Automated Harness Adaptation, 2026.
+\newblock URL \url{https://arxiv.org/abs/2607.08938}.
+
+\bibitem[Yang et~al.(2024)Yang, Jimenez, Wettig, Lieret, Yao, Narasimhan, and
+  Press]{yang2024sweagentagentcomputerinterfacesenable}
+John Yang, Carlos~E. Jimenez, Alexander Wettig, Kilian Lieret, Shunyu Yao,
+  Karthik Narasimhan, and Ofir Press.
+\newblock SWE-agent: Agent-Computer Interfaces Enable Automated Software
+  Engineering, 2024.
+\newblock URL \url{https://arxiv.org/abs/2405.15793}.
+
+\bibitem[Yao et~al.(2023{\natexlab{a}})Yao, Yu, Zhao, Shafran, Griffiths, Cao,
+  and Narasimhan]{yao2023treethoughtsdeliberateproblem}
+Shunyu Yao, Dian Yu, Jeffrey Zhao, Izhak Shafran, Thomas~L. Griffiths, Yuan
+  Cao, and Karthik Narasimhan.
+\newblock Tree of Thoughts: Deliberate Problem Solving with Large Language
+  Models, 2023{\natexlab{a}}.
+\newblock URL \url{https://arxiv.org/abs/2305.10601}.
+
+\bibitem[Yao et~al.(2023{\natexlab{b}})Yao, Zhao, Yu, Du, Shafran, Narasimhan,
+  and Cao]{yao2023reactsynergizingreasoningacting}
+Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan,
+  and Yuan Cao.
+\newblock ReAct: Synergizing Reasoning and Acting in Language Models,
+  2023{\natexlab{b}}.
+\newblock URL \url{https://arxiv.org/abs/2210.03629}.
+
+\end{thebibliography}

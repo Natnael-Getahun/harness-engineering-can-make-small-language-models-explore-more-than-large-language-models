@@ -1,4 +1,4 @@
-# Harness Engineering Can Make Small Language Models Explore More than Large Language Models
+# Harness Engineering Can Make Small Language Models Explore Like Large Language Models
 
 Reproduction repo for the paper by Natnael G. Mengistu and Amanuel Gizachew Abebe.
 
@@ -14,7 +14,7 @@ Axum at five workers reaches 56.1% at 1.07M.
 A second, descriptive comparison runs the same baselines on MiniMax M3, a model
 with roughly 14x the total parameter count. Axum with the 31B model covers more
 of the move space than the strongest baseline on MiniMax M3 (51.9% vs 44.4%)
-at lower estimated cost ($0.24 vs $0.60 per run). Because that comparison
+at lower estimated cost ($0.24 vs $1.21 per run, 5.1x). Because that comparison
 changes model and harness together, the paper reports it as descriptive rather
 than as evidence that harness design substitutes for model scale.
 
@@ -34,7 +34,9 @@ jupyter notebook notebooks/final_analysis.ipynb
 the Arm A sweep, cost comparison). All should print PASS. No API keys, no
 network. A few minutes.
 
-To build the paper PDF: `cd paper && pdflatex axum_paper.tex && pdflatex axum_paper.tex`. Standard LaTeX packages only, no conference style file.
+To build the paper PDF: `cd paper && pdflatex axum_paper.tex`, three passes, the
+third fills in the page range in the header. The paper uses the `jmlr` class in
+PMLR mode, so run `tlmgr install jmlr` once, or compile on Overleaf.
 
 ## Repo layout
 
@@ -63,7 +65,7 @@ tests/                      Four test files, all use temp databases
 scripts/                    link_paper_figures.sh, download_full_db.sh,
                             recover_opencode_extraction.py
 docs/taxonomy.md            Move taxonomy reference
-paper/                      LaTeX source and linked figures
+paper/                      PMLR camera-ready source, .bbl and figures
 results/                   Where new runs land on re-run
 ```
 
@@ -124,7 +126,7 @@ Pro tier caps at 3 concurrent instances, so high-n Axum configs queue and
 average 43 minutes vs 23 at low n.
 
 Two token accountings exist by design: per-call sums from `agent_calls` give
-the paper's cost headline ($0.24 vs $0.60); run totals drive Figure 3's
+the paper's cost headline ($0.24 vs $1.21); run totals drive Figure 3's
 x-axis. OpenCode has no token accounting and is excluded from cost figures.
 
 ## Limits
@@ -147,9 +149,14 @@ Ollama Cloud models (DeepSeek V4 Flash, Kimi K2.6, GLM 5.2).
 
 ```bibtex
 @inproceedings{mengistu2026harness,
-  title     = {Harness Engineering Can Make Small Language Models Explore
-               More than Large Language Models},
+  title     = {Harness Engineering Can Make Small Language Models Explore Like Large Language Models},
   author    = {Mengistu, Natnael G. and Abebe, Amanuel Gizachew},
-  year      = {2026}
+  booktitle = {1st Workshop on Small Language Models for Agentic Systems (SLM-Agents) at NeurIPS 2026},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {351},
+  year      = {2026},
+  note      = {To appear}
 }
 ```
+
+Volume and page numbers get filled in once the PMLR proceedings are live.
